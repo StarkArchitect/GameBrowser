@@ -2,7 +2,7 @@ import {lineup} from './motor.js';
 import {setup} from './chassis.js';
 
 export const careerMissions = [
-  {id:'first-road',name:'First Road',route:'Lago di Sera → Bosco Verde',start:0,end:4000,goal:'Drive the opening 4 km without needing a recovery.',maxRecoveries:1,reward:250,xp:120},
+  {id:'first-road',name:'First Road',route:'Lago di Sera → Bosco Verde',start:0,end:4000,goal:'Complete the opening 4 km; at most one recovery is allowed.',maxRecoveries:1,reward:250,xp:120},
   {id:'traffic-flow',name:'Traffic Flow',route:'Bosco Verde → San Luca',start:4000,end:8000,goal:'Complete the 4 km sector and overtake at least 3 cars.',minPasses:3,maxRecoveries:1,reward:350,xp:180},
   {id:'rain-line',name:'Rain Line',route:'San Luca → Val di Rocca',start:8000,end:12000,goal:'Cover the sector in heavy rain. One recovery is allowed.',weather:2,maxRecoveries:1,reward:420,xp:220},
   {id:'summit-run',name:'Summit Run',route:'Val di Rocca → Passo delle Aquile',start:12000,end:16000,goal:'Reach 100 km/h at least once and finish the climb.',minPeak:100,maxRecoveries:1,reward:500,xp:260},
