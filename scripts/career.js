@@ -1,6 +1,15 @@
 import {lineup} from './motor.js';
 import {setup} from './chassis.js';
 
+export const sprintEvents = [
+  {name:'Lakeside Sprint',section:'Lago di Sera',start:0,end:4000,gold:210,silver:255},
+  {name:'Forest Sprint',section:'Bosco Verde',start:4000,end:8000,gold:220,silver:265},
+  {name:'Village Sprint',section:'San Luca',start:8000,end:12000,gold:230,silver:275},
+  {name:'Valley Sprint',section:'Val di Rocca',start:12000,end:16000,gold:240,silver:285},
+  {name:'Summit Sprint',section:'Passo delle Aquile',start:16000,end:20000,gold:245,silver:290},
+  {name:'Coastal Sprint',section:'Costa d’Oro',start:20000,end:24000,gold:225,silver:270}
+];
+
 export const careerMissions = [
   {id:'first-road',name:'First Road',route:'Lago di Sera → Bosco Verde',start:0,end:4000,goal:'Complete the opening 4 km; at most one recovery is allowed.',maxRecoveries:1,reward:250,xp:120},
   {id:'traffic-flow',name:'Traffic Flow',route:'Bosco Verde → San Luca',start:4000,end:8000,goal:'Complete the 4 km sector and overtake at least 3 cars.',minPasses:3,maxRecoveries:1,reward:350,xp:180},
@@ -45,10 +54,11 @@ export class Career {
         credits:finite(raw.credits,0,999999),
         xp:finite(raw.xp,0,999999),
         completed:Array.isArray(raw.completed)?[...new Set(raw.completed.filter(n=>Number.isInteger(n)&&n>=0&&n<careerMissions.length))]:[],
-        upgrades
+        upgrades,
+        sprints:Array.from({length:sprintEvents.length},(_,i)=>({best:finite(raw.sprints?.[i]?.best,0,99999),medals:finite(raw.sprints?.[i]?.medals,0,3),cleared:!!raw.sprints?.[i]?.cleared}))
       };
     }catch{
-      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()]))};
+      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
     }
   }
   save(){
@@ -65,6 +75,48 @@ export class Career {
     if(this.data.completed.includes(index))return 'COMPLETE';
     if(this.active?.index===index)return 'IN PROGRESS';
     return this.isUnlocked(index)?'AVAILABLE':'LOCKED';
+  }
+  sprintStatus(index){
+    const record=this.data.sprints[index];
+    if(!record)return 'LOCKED';
+    return record.cleared?(record.medals===3?'GOLD':record.medals===2?'SILVER':'BRONZE'):'AVAILABLE';
+  }
+  startSprint(index){
+    const event=sprintEvents[index];
+    if(!event||this.active)return false;
+    this.active={type:'sprint',index,mode:'sprint',start:event.start,end:event.end,recoveries:0,peak:0};
+    this.lastResult=null;
+    this.starting=true;
+    this.app.restart(event.start,'sprint');
+    this.applyToState();
+    this.starting=false;
+    this.app.hud.toast('SECTOR SPRINT · '+event.name,3);
+    return true;
+  }
+  finishSprint(){
+    if(!this.active||this.active.type!=='sprint')return;
+    const active=this.active,event=sprintEvents[active.index],state=this.app.state;
+    const time=state.timing;
+    const previous=this.data.sprints[active.index];
+    const medals=time<=event.gold?3:time<=event.silver?2:1;
+    const firstClear=!previous.cleared;
+    const record=!previous.best||time<previous.best;
+    if(record)previous.best=time;
+    previous.medals=Math.max(previous.medals,medals);
+    previous.cleared=true;
+    let reward=0,xp=0;
+    if(firstClear){
+      reward=100+medals*50;
+      xp=80+medals*30;
+      this.data.credits=Math.min(999999,this.data.credits+reward);
+      this.data.xp=Math.min(999999,this.data.xp+xp);
+    }
+    this.lastResult={
+      success:true,type:'sprint',name:event.name,time,medals,reward,xp,
+      newRecord:record,reason:medals===3?'Gold medal — excellent pace.':medals===2?'Silver medal — strong run.':'Bronze medal — event completed.'
+    };
+    this.active=null;
+    this.save();
   }
   price(part,car=this.app.state.carId){
     const level=this.upgrades(car)[part];
@@ -130,6 +182,7 @@ export class Career {
   event(type){
     if(!this.active)return;
     if(type==='recover')this.active.recoveries++;
+    if(type==='finish'&&this.active.type==='sprint')this.finishSprint();
     if(type==='finish'&&this.active.mode==='race'){
       const place=this.app.state.race?.place||99;
       this.complete(place<=3,place<=3?'Podium finish':'Finish in the top 3 to earn the Club Cup reward.',false);
