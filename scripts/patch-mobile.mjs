@@ -438,8 +438,8 @@ if (touchDevice) {
     replace("  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']",
       "  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off'],raceField:['3 cars','5 cars','6 cars']",
       'race field setting labels');
-    replace("const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',",
-      "const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
+    replace("const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',",
+      "const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
       'race creator and sprint page labels');
     replace("        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
       "        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('sprints','Sector sprint series','timer')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
