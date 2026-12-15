@@ -450,6 +450,12 @@ if (touchDevice) {
     replace("        raceTable(s,p)+row('raceNow','Start race','chequers')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'",
       "        raceTable(s,p)+row('raceNow','Start custom race','chequers')+adjust('set-difficulty','AI difficulty',difficultyNames[p.difficulty])+adjust('set-raceField','Grid size',labels.raceField[p.raceField])+adjust('set-weather','Weather',labels.weather[p.weather])+row('back','Back','left')+'</div>'",
       'race creator rules');
+    replace("const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):\n        (s.racing?'':row('race','Road race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')",
+      "const challenge=s.competing?row('standings','Standings','chequers',s.race.place+' / '+s.race.total)+row('endRace','Leave race','road'):\n        (s.racing?'':row('race','Custom race','chequers'))+row('trial',s.racing?'Leave time trial':'Time trial','timer')",
+      'custom race pause label');
+    replace("<div class=\"subhead\">Six cars to '+finishName+'</div>",
+      "<div class=\"subhead\">'+labels.raceField[p.raceField]+' to '+finishName+'</div>",
+      'dynamic race field headline');
     if (!updated.includes("this.page==='finish'&&s.mode==='sprint'")) {
       replace("    if(this.page==='finish'&&s.competing){",
         "    if(this.page==='finish'&&s.mode==='sprint'){\n      const result=this.app.career.lastResult||{name:'Sector sprint',time:s.timing,medals:1,reward:0,xp:0,newRecord:false}\n      const stars='★'.repeat(result.medals)+'☆'.repeat(3-result.medals)\n      body='<div class=stack><div class=kicker>SECTOR SPRINT &nbsp; / &nbsp; '+(result.newRecord?'NEW PERSONAL BEST':'EVENT COMPLETE')+'</div><div class=subhead>'+result.name+'</div><div class=detail>'+result.reason+'</div>'+\n        '<div class=subhead>'+stars+'</div>'+stats([['Time',timeStr(result.time)],['Medal',''+result.medals+' / 3'],['Reward','+'+result.reward+' CR'],['Experience','+'+result.xp+' XP']])+\n        row('sprints','Sprint series','timer')+row('sprint-retry','Retry this sprint','restart')+row('resume','Continue driving','resume')+'</div>'\n      footer=backHint\n    }else if(this.page==='finish'&&s.competing){",
