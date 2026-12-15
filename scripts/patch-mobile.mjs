@@ -397,6 +397,16 @@ if (touchDevice) {
   }
 
   {
+    const { file, content } = read('src/classification.js');
+    const updated = content.replace(
+      "  const rows=grid?[...raceGrid,{name:'You',player:true,carId:s.carId}]:s.race.order",
+      "  const count=[2,4,5][Math.max(0,Math.min(2,s.raceField??2))]\n  const rows=grid?[...raceGrid.slice(0,count),{name:'You',player:true,carId:s.carId}]:s.race.order"
+    );
+    if (updated === content) throw new Error('Could not update custom race grid preview');
+    write(file, updated);
+  }
+
+  {
     const { file, content } = read('src/hud.js');
     const updated = content.replace("      text($('discipline'),racing?'Road race':'Time trial')",
       "      text($('discipline'),racing?'Road race':s.mode==='sprint'?'Sector sprint':'Time trial')");
