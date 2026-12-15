@@ -319,4 +319,161 @@ if (touchDevice) {
   }
 }
 
-console.log('Applied iPhone mobile tune-ups, career progression and performance tuning.');
+
+/* SECTOR SPRINTS AND CUSTOM RACE CREATOR */
+{
+  // Sector sprints are a separate timed mode: they finish at the end of the
+  // selected 4 km region and never overwrite the full-course ghost record.
+  {
+    const { file, content } = read('src/drive.js');
+    let updated = content;
+    const replace = (needle, replacement, label) => {
+      if (!updated.includes(needle)) throw new Error('Could not patch drive.js: ' + label);
+      updated = updated.replace(needle, replacement);
+    };
+    replace("    const d=mode==='race'?0:clamp(distance,0,LENGTH)\n",
+      "    const d=mode==='race'?0:clamp(distance,0,LENGTH)\n    const finishD=mode==='sprint'?Math.min(LENGTH,(Math.floor(d/STAGE)+1)*STAGE):LENGTH\n", 'sprint finish distance');
+    replace("      sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,autopilot:false,valid:d===0,prevHeading:heading(d)})",
+      "      sectorTimes:[],sectorPeaks:[],legPeak:0,lastGate:0,finishD,autopilot:false,valid:d===0,prevHeading:heading(d)})", 'persist finish distance');
+    replace("  get racing(){return this.mode==='trial'}",
+      "  get racing(){return this.mode==='trial'||this.mode==='sprint'}", 'sprint event state');
+    replace("    if(!this.wrecked&&this.d>=min(LENGTH,(this.sector+1)*STAGE)){",
+      "    if(!this.wrecked&&this.d>=(this.mode==='sprint'?this.finishD:min(LENGTH,(this.sector+1)*STAGE))){", 'sector boundary');
+    replace("      if(this.d>=LENGTH){",
+      "      if(this.d>=(this.mode==='sprint'?this.finishD:LENGTH)){", 'sprint finish');
+    write(file, updated);
+  }
+
+  {
+    const { file, content } = read('src/trial.js');
+    let updated = content;
+    updated = updated.replace("    this.recorder=s.racing?new Recorder(s):null",
+      "    this.recorder=s.mode==='trial'?new Recorder(s):null");
+    updated = updated.replace("    const line=s.racing&&this.target(pref)",
+      "    const line=s.mode==='trial'&&this.target(pref)");
+    updated = updated.replace("  tick(s){if(this.recorder&&s.racing&&!s.finished)this.recorder.tick(s)}",
+      "  tick(s){if(this.recorder&&s.mode==='trial'&&!s.finished)this.recorder.tick(s)}");
+    updated = updated.replace("    if(this.recorder&&s.racing&&record){",
+      "    if(this.recorder&&s.mode==='trial'&&record){");
+    if (updated === content) throw new Error('Could not patch trial.js');
+    write(file, updated);
+  }
+
+  {
+    const { file, content } = read('src/main.js');
+    let updated = content;
+    const replace = (needle, replacement, label) => {
+      if (!updated.includes(needle)) throw new Error('Could not patch main.js: ' + label);
+      updated = updated.replace(needle, replacement);
+    };
+    replace("rival:0,sfx:.8,music:.38,fps:false,best:0,paints:",
+      "rival:0,raceField:2,sfx:.8,music:.38,fps:false,best:0,paints:", 'race field default');
+    replace("rival:2,track:tracks.length-1}",
+      "rival:2,raceField:2,track:tracks.length-1}", 'race field saved setting cap');
+    replace("    s.assist=p.assist?'sport':'tour'\n",
+      "    s.assist=p.assist?'sport':'tour'\n    s.raceField=p.raceField\n", 'race field runtime setting');
+    replace("      if(s.racing&&s.valid&&(!this.prefs.best||s.timing<this.prefs.best)){",
+      "      if(s.mode==='trial'&&s.valid&&(!this.prefs.best||s.timing<this.prefs.best)){", 'global PB only full trial');
+    replace("        if(s.racing)this.trial.tick(s)",
+      "        if(s.mode==='trial')this.trial.tick(s)", 'standard trial recorder');
+    replace("      if(s.racing&&!s.finished)this.trial.show(s,this.prefs.rival)",
+      "      if(s.mode==='trial'&&!s.finished)this.trial.show(s,this.prefs.rival)", 'standard trial ghost');
+    replace("      else if(s.racing)this.hud.toast('Cruise is off during time trials')",
+      "      else if(s.racing)this.hud.toast('Cruise is off during timed events')", 'timed event cruise label');
+    write(file, updated);
+  }
+
+  {
+    const { file, content } = read('src/race.js');
+    let updated = content;
+    updated = updated.replace(
+      "  for(let i=0;i<raceGrid.length;i++){\n    const t=new Opponent(s,i,level)",
+      "  const fieldSizes=[2,4,5]\n  const opponentCount=fieldSizes[Math.max(0,Math.min(2,s.raceField??2))]\n  for(let i=0;i<opponentCount;i++){\n    const t=new Opponent(s,i,level)"
+    );
+    updated = updated.replace("  const player=entry('You',6,s.carId,null,s.d,null)",
+      "  const player=entry('You',opponentCount+1,s.carId,null,s.d,null)");
+    if (updated === content) throw new Error('Could not patch race.js for configurable field size');
+    write(file, updated);
+  }
+
+  {
+    const { file, content } = read('src/hud.js');
+    const updated = content.replace("      text($('discipline'),racing?'Road race':'Time trial')",
+      "      text($('discipline'),racing?'Road race':s.mode==='sprint'?'Sector sprint':'Time trial')");
+    if (updated === content) throw new Error('Could not patch HUD event label');
+    write(file, updated);
+  }
+
+  {
+    const { file, content } = read('src/menu.js');
+    let updated = content;
+    const replace = (needle, replacement, label) => {
+      if (!updated.includes(needle)) throw new Error('Could not patch menu.js: ' + label);
+      updated = updated.replace(needle, replacement);
+    };
+    if (!updated.includes("import {careerMissions,sprintEvents} from './career.js'")) {
+      replace("import {careerMissions} from './career.js'\n",
+        "import {careerMissions,sprintEvents} from './career.js'\n", 'sprint events import');
+    }
+    replace("  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']",
+      "  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off'],raceField:['3 cars','5 cars','6 cars']",
+      'race field setting labels');
+    replace("const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',",
+      "const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
+      'race creator and sprint page labels');
+    replace("        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
+      "        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('sprints','Sector sprint series','timer')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
+      'pause menu sprint entry');
+    replace("        missionRows+row('tuning','Tune current car','tune')+active+'</div>'",
+      "        missionRows+row('sprints','Sector sprint series','timer')+row('tuning','Tune current car','tune')+active+'</div>'",
+      'career page sprint entry');
+
+    const sprintPage = [
+      "    if(this.page==='sprints'){",
+      "      const career=this.app.career",
+      "      const rows=sprintEvents.map((event,i)=>{",
+      "        const record=career.data.sprints[i]",
+      "        const medal=record.medals===3?'GOLD':record.medals===2?'SILVER':record.medals===1?'BRONZE':'—'",
+      "        const best=record.best?timeStr(record.best):career.sprintStatus(i)",
+      "        return row('sprint-'+i,event.name,'#'+String(i+1).padStart(2,'0'),medal+' · '+best)",
+      "      }).join('')",
+      "      body='<div class=stack><div class=kicker>PASSO SERA &nbsp; / &nbsp; SIX REGIONS</div><div class=subhead>Sector sprint series</div><div class=detail>Six point-to-point events, each covering one 4 km region. Traffic is removed so you can focus on the racing line. Earn bronze, silver or gold and set a local best time.</div>'+",
+      "        stats([['Events cleared',career.data.sprints.filter(v=>v.cleared).length+' / 6'],['Gold medals',career.data.sprints.filter(v=>v.medals===3).length],['Silver medals',career.data.sprints.filter(v=>v.medals===2).length],['Bronze medals',career.data.sprints.filter(v=>v.medals===1).length]])+",
+      "        rows+row('back','Back','left')+'</div>'",
+      "      footer=backHint",
+      "    }"
+    ].join('\n')+'\n';
+    if (!updated.includes("if(this.page==='sprints'){")) {
+      replace("    if(this.page==='tuning'){\n", sprintPage+"    if(this.page==='tuning'){\n", 'sprint menu page');
+    }
+
+    replace("        raceTable(s,p)+row('raceNow','Start race','chequers')+adjust('set-difficulty','Difficulty',difficultyNames[p.difficulty])+row('back','Back','left')+'</div>'",
+      "        raceTable(s,p)+row('raceNow','Start custom race','chequers')+adjust('set-difficulty','AI difficulty',difficultyNames[p.difficulty])+adjust('set-raceField','Grid size',labels.raceField[p.raceField])+adjust('set-weather','Weather',labels.weather[p.weather])+row('back','Back','left')+'</div>'",
+      'race creator rules');
+    if (!updated.includes("this.page==='finish'&&s.mode==='sprint'")) {
+      replace("    if(this.page==='finish'&&s.competing){",
+        "    if(this.page==='finish'&&s.mode==='sprint'){\n      const result=this.app.career.lastResult||{name:'Sector sprint',time:s.timing,medals:1,reward:0,xp:0,newRecord:false}\n      const stars='★'.repeat(result.medals)+'☆'.repeat(3-result.medals)\n      body='<div class=stack><div class=kicker>SECTOR SPRINT &nbsp; / &nbsp; '+(result.newRecord?'NEW PERSONAL BEST':'EVENT COMPLETE')+'</div><div class=subhead>'+result.name+'</div><div class=detail>'+result.reason+'</div>'+\n        '<div class=subhead>'+stars+'</div>'+stats([['Time',timeStr(result.time)],['Medal',''+result.medals+' / 3'],['Reward','+'+result.reward+' CR'],['Experience','+'+result.xp+' XP']])+\n        row('sprints','Sprint series','timer')+row('sprint-retry','Retry this sprint','restart')+row('resume','Continue driving','resume')+'</div>'\n      footer=backHint\n    }else if(this.page==='finish'&&s.competing){",
+        'sprint finish page');
+    }
+    const actionBlock = [
+      "    if(name==='sprints'){this.go('sprints');return}",
+      "    if(name.startsWith('sprint-')){",
+      "      const index=Number(name.slice(7))",
+      "      if(!app.career.startSprint(index))app.hud.toast('Finish or abandon your active event first.',2.5)",
+      "      return",
+      "    }",
+      "    if(name==='sprint-retry'){",
+      "      const index=app.career.lastResult?.index",
+      "      if(index!=null)app.career.startSprint(index)",
+      "      return",
+      "    }"
+    ].join('\n')+'\n';
+    if (!updated.includes("if(name==='sprints'){this.go('sprints');return}")) {
+      replace("    app.audio.cue('confirm')\n",
+        "    app.audio.cue('confirm')\n" + actionBlock, 'sprint actions');
+    }
+    write(file, updated);
+  }
+}
+
+console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sector sprints and custom race creator.');
