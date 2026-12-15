@@ -9,6 +9,10 @@ This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https:/
 - Uses km/h for new player profiles.
 - Shows a dismissible landscape-orientation hint on touch devices.
 - Requests the Screen Wake Lock API while playing when the browser supports it.
+- Adds six playable career missions across the six route sectors, including traffic overtakes, a heavy-rain stage, a mountain-speed target and a 6-car podium race.
+- Saves career progress, earned credits, driver XP and mission unlocks locally on the device.
+- Adds four three-stage performance upgrades per car: engine power, tyre grip, weight reduction and gearbox/top-speed tuning. These modifiers affect the player's actual driving physics; AI opponents remain stock.
+- Restricts tuning purchases during races and time trials, and prevents upgrades while a career mission is active.
 - Builds the game as a static site for GitHub Pages.
 
 The upstream game already has touch controls; this edition tunes them rather than replacing the original driving system.
