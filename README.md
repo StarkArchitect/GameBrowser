@@ -13,6 +13,9 @@ This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https:/
 - Saves career progress, earned credits, driver XP and mission unlocks locally on the device.
 - Adds four three-stage performance upgrades per car: engine power, tyre grip, weight reduction and gearbox/top-speed tuning. These modifiers affect the player's actual driving physics; AI opponents remain stock.
 - Adds six standalone 4 km sector sprints across the full route, each with bronze/silver/gold medal thresholds, local personal-best times and first-clear credit/XP rewards.
+- Adds selectable route worlds: the original Passo Sera, Black Pine Rally and Riviera Run. Each uses a different deterministic road layout, elevation profile, terrain noise and forest/village distribution while retaining the original driving physics and scenery pipeline.
+- Adds a small bottom-corner build label (`v1.6.0`) so installed builds can be identified during future updates.
+- Keeps vehicle tuning and career credits shared between worlds, while storing sector sprint bests and medals separately for each world.
 - Adds a custom road-race creator with 3-, 5- or 6-car grids, Club/Pro AI difficulty and selectable weather conditions.
 - Sector sprints use a dedicated mode and do not overwrite the full-route time-trial ghost or personal best.
 - Restricts tuning purchases during races and time trials, and prevents upgrades while a career mission is active.
