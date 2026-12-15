@@ -163,4 +163,160 @@ if (touchDevice) {
 }
 
 
-console.log('Applied iPhone/mobile tune-ups only; no extra dashboard overlay.');
+
+/* CAREER + PERFORMANCE TUNING INTEGRATION */
+{
+  const careerSource = fs.readFileSync(new URL('./career.js', import.meta.url), 'utf8');
+  write(path.join(root, 'src/career.js'), careerSource);
+
+  {
+    const { file, content } = read('src/main.js');
+    let updated = content;
+    const replace = (needle, replacement, label) => {
+      if (!updated.includes(needle)) throw new Error('Could not patch main.js: ' + label);
+      updated = updated.replace(needle, replacement);
+    };
+    if (!updated.includes("import {Career} from './career.js'")) {
+      replace("import {AudioDirector,tracks} from './audio.js'\n",
+        "import {AudioDirector,tracks} from './audio.js'\nimport {Career} from './career.js'\n", 'career import');
+    }
+    if (!updated.includes('this.career=new Career(this)')) {
+      replace("    this.state=new Drive((type,data)=>this.event(type,data))\n",
+        "    this.state=new Drive((type,data)=>this.event(type,data))\n    this.career=new Career(this)\n", 'career state');
+    }
+    if (!updated.includes('this.career?.onRestart()')) {
+      replace("  restart(distance=0,mode=this.state.mode){\n",
+        "  restart(distance=0,mode=this.state.mode){\n    this.career?.onRestart()\n", 'restart hook');
+    }
+    if (!updated.includes('this.career?.applyToState()')) {
+      replace("    this.state.reset(distance,mode)\n",
+        "    this.state.reset(distance,mode)\n    this.career?.applyToState()\n", 'tuning after reset');
+    }
+    if (!updated.slice(updated.indexOf('async select')).includes('this.career?.applyToState()')) {
+      replace("    this.state.select(id)\n    this.prefs.car=id\n",
+        "    this.state.select(id)\n    this.career?.applyToState()\n    this.prefs.car=id\n", 'tuning after car select');
+    }
+    if (!updated.includes('this.career?.event(type,data)')) {
+      replace("    const {state:s,hud,game:g}=this\n    this.audio.cue(type,data)\n",
+        "    const {state:s,hud,game:g}=this\n    this.career?.event(type,data)\n    this.audio.cue(type,data)\n", 'career event');
+    }
+    if (!updated.includes('this.career?.tick(s)')) {
+      replace("        s.tick(input)\n",
+        "        s.tick(input)\n        this.career?.tick(s)\n", 'career progress');
+    }
+    write(file, updated);
+  }
+
+  {
+    const { file, content } = read('src/chassis.js');
+    let updated = content;
+    const replace = (needle, replacement, label) => {
+      if (!updated.includes(needle)) throw new Error('Could not patch chassis.js: ' + label);
+      updated = updated.replace(needle, replacement);
+    };
+    replace("  const gears=cfg.gears\n",
+      "  const gears=cfg.gears\n  const gearScale=1+.025*Math.max(0,s.tuning?.gearbox||0)\n  const gearSpeed=n=>gears[n-1]*gearScale\n", 'gearbox ratios');
+    replace("speed>gears[next-1]*point", "speed>gearSpeed(next)*point", 'upshift');
+    replace("speed<gears[next-2]*(.585+.172*s.throttle)", "speed<gearSpeed(next-1)*(.585+.172*s.throttle)", 'downshift');
+    replace("return speed/(s.gear===-1?48:gears[s.gear-1])*cfg.redline",
+      "return speed/(s.gear===-1?48:gearSpeed(s.gear))*cfg.redline", 'gear speed');
+    replace("  const hp=s.car.power\n  const power=hp*745.7*.893/s.car.weight\n  const coupledSpeed=cfg.gears[max(0,s.gear-1)]/3.6\n",
+      "  const tune=s.tuning||{}\n  const speedFactor=1+.025*(tune.gearbox||0)\n  const hp=s.car.power*(1+.08*(tune.engine||0))\n  const mass=s.car.weight*(1-.025*(tune.weight||0))\n  const power=hp*745.7*.893/mass\n  const coupledSpeed=cfg.gears[max(0,s.gear-1)]*speedFactor/3.6\n", 'engine and weight');
+    replace("smooth(s.car.speed+2,s.car.speed-5,s.kmh)",
+      "smooth(s.car.speed*speedFactor+2,s.car.speed*speedFactor-5,s.kmh)", 'speed threshold');
+    replace("const drag=power/(s.car.speed/3.6)**3*speed*speed*.89",
+      "const drag=power/(s.car.speed*speedFactor/3.6)**3*speed*speed*.89", 'top-speed drag');
+    replace("  const coefficient=car.grip*(1.274-.221*wet)*(pilot?1.065:1)\n",
+      "  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)\n", 'tyre grip');
+    replace("s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed/3.6))",
+      "s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed*(1+.025*(s.tuning?.gearbox||0))/3.6))", 'top speed clamp');
+    write(file, updated);
+  }
+
+  {
+    const { file, content } = read('src/menu.js');
+    let updated = content;
+    const replace = (needle, replacement, label) => {
+      if (!updated.includes(needle)) throw new Error('Could not patch menu.js: ' + label);
+      updated = updated.replace(needle, replacement);
+    };
+    if (!updated.includes("import {careerMissions} from './career.js'")) {
+      replace("import {tracks} from './audio.js'\n",
+        "import {tracks} from './audio.js'\nimport {careerMissions} from './career.js'\n", 'career missions');
+    }
+    replace("const labelsMap={pause:'Pause',race:'Road race',",
+      "const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',", 'page titles');
+    replace("        bookmark+row('route','Route map','pin')+challenge+times+\n        row('photo','Photo mode','photo')",
+      "        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')", 'pause menu');
+    replace("       row('workshop','Customise','tune',icon('arrow',15))+'</div>'",
+      "       row('workshop','Customise','tune',icon('arrow',15))+row('tuning','Performance tuning','tune')+'</div>'", 'garage tuning');
+
+    const pageBlock = [
+      "    if(this.page==='career'){",
+      "      const career=this.app.career",
+      "      const missionRows=careerMissions.map((mission,i)=>{",
+      "        const status=career.status(i)",
+      "        const right=status==='COMPLETE'?'DONE':status==='LOCKED'?'LOCKED':status==='IN PROGRESS'?'RESUME':'+'+mission.reward+' CR'",
+      "        return row('mission-'+i,mission.name,'#'+String(i+1).padStart(2,'0'),right)",
+      "      }).join('')",
+      "      const active=career.active?row('career-abandon','Abandon active mission','back'):''",
+      "      body='<div class=stack><div class=kicker>DRIVER DEVELOPMENT &nbsp; / &nbsp; '+career.level()+' RANK</div><div class=subhead>Build your driving career</div><div class=detail>Complete road missions to earn credits and XP. Spend credits on upgrades for the car you currently have selected. Missions unlock in order.</div>'+",
+      "        stats([['Driver rank','Level '+career.level()],['Credits',career.data.credits+' CR'],['Experience',career.data.xp+' XP'],['Missions',career.data.completed.length+' / '+careerMissions.length]])+",
+      "        missionRows+row('tuning','Tune current car','tune')+active+'</div>'",
+      "      footer=backHint",
+      "    }",
+      "    if(this.page==='tuning'){",
+      "      const career=this.app.career",
+      "      const vehicle=career.vehicleStats(s.carId)",
+      "      const parts=['engine','tyres','weight','gearbox']",
+      "      const upgrades=parts.map((part,i)=>{",
+      "        const info=career.getPartInfo(part,s.carId)",
+      "        const right=info.cost==null?'MAX':info.cost+' CR · '+info.next",
+      "        return row('upgrade-'+part,info.label+' · Stage '+info.level,'#'+String(i+1).padStart(2,'0'),right)",
+      "      }).join('')",
+      "      body='<div class=stack><div class=kicker>WORKSHOP &nbsp; / &nbsp; '+car.name+'</div><div class=subhead>Performance tuning</div><div class=detail>Upgrades change the driving physics. Engine adds power, tyres add grip, weight reduction improves power-to-weight, and the gearbox raises the speed range. Each part has three stages.</div>'+",
+      "        stats([['Engine output',vehicle.power+' hp'],['Vehicle mass',vehicle.weight+' kg'],['Tyre grip',vehicle.grip],['Top speed',vehicle.speed+' km/h'],['Available credits',career.data.credits+' CR']])+",
+      "        (career.active?'<p class=detail>Finish or abandon your active career mission before buying upgrades.</p>':'')+upgrades+row('back','Back','left')+'</div>'",
+      "      footer=backHint",
+      "    }",
+      "    if(this.page==='careerFinish'){",
+      "      const result=this.app.career.lastResult||{success:false,name:'Mission',reward:0,xp:0,reason:'No result available.'}",
+      "      body='<div class=stack><div class=kicker>CAREER &nbsp; / &nbsp; '+(result.success?'REWARD UNLOCKED':'ATTEMPT ENDED')+'</div><div class=subhead>'+(result.success?'Mission complete':'Mission not completed')+'</div><div class=detail>'+result.name+' · '+result.reason+'</div>'+",
+      "        stats([['Credits earned','+'+result.reward+' CR'],['Experience earned','+'+result.xp+' XP'],['Total credits',this.app.career.data.credits+' CR'],['Driver level','Level '+this.app.career.level()]])+",
+      "        row('career','Career map','trophy')+row('resume','Continue driving','resume')+'</div>'",
+      "      footer=backHint",
+      "    }"
+    ].join('\n')+'\n';
+    if (!updated.includes("if(this.page==='career'){")) {
+      replace("    if(this.page==='settings'){\n", pageBlock + "    if(this.page==='settings'){\n", 'career and tuning pages');
+    }
+
+    const actionBlock = [
+      "    if(name==='career'){this.go('career');return}",
+      "    if(name==='tuning'){this.go('tuning');return}",
+      "    if(name==='career-abandon'){app.career.abandon();return}",
+      "    if(name.startsWith('mission-')){",
+      "      const index=Number(name.slice(8))",
+      "      if(!app.career.start(index)){",
+      "        const status=app.career.status(index)",
+      "        app.hud.toast(status==='LOCKED'?'Complete the previous mission first.':status==='COMPLETE'?'This mission is already complete.':'Finish or abandon your active mission first.',2.5)",
+      "        this.build()",
+      "      }",
+      "      return",
+      "    }",
+      "    if(name.startsWith('upgrade-')){",
+      "      const result=app.career.upgrade(name.slice(8))",
+      "      app.hud.toast(result.reason,2.5)",
+      "      this.build()",
+      "      return",
+      "    }"
+    ].join('\n')+'\n';
+    if (!updated.includes("if(name==='career'){this.go('career');return}")) {
+      replace("    app.audio.cue('confirm')\n",
+        "    app.audio.cue('confirm')\n" + actionBlock, 'career and tuning actions');
+    }
+    write(file, updated);
+  }
+}
+
+console.log('Applied iPhone mobile tune-ups, career progression and performance tuning.');
