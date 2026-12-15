@@ -533,7 +533,7 @@ const worldProfiles={
     name:'Black Pine Rally',finish:'Pinecrest Summit',seed:0x4a17d3,turning:1.13,altitude:1.16,relief:1.12,rockiness:1.08,
     sections:makeSections(['Pinewater Lake','Wolfwood Forest','Old Mill Village','Dark Ridge Valley','Black Pine Pass','Northwood Lookout']),
     towns:[[1510,1840],[5660,5920],[9920,10240],[14560,14920],[19480,19840],[22200,22520]],
-    forests:[[90,2460],[2860,3940],[4380,7560],[8120,9640],[10480,13920],[15120,18720],[19760,23960]]
+    forests:[[90,1600],[2400,3450],[4500,6100],[7600,8700],[10100,11400],[13000,14400],[16000,17500],[19900,21200],[22900,23960]]
   },
   riviera:{
     name:'Riviera Run',finish:'Porto Sole',seed:0x19bca7,turning:.84,altitude:.78,relief:.76,rockiness:.68,
@@ -664,7 +664,7 @@ export function setWorld(id){
     "    if(name.startsWith('world-')){",
     "      const id=name.slice(6)",
     "      if(!worldOptions.some(world=>world.id===id))return",
-    "      if(app.career?.active){app.hud.toast('Finish or abandon your active event before switching worlds.',2.5);return}",
+    "      if(app.career?.active||app.state?.racing||app.state?.competing||app.duo?.online){app.hud.toast('Finish the active event or private drive before switching worlds.',2.5);return}",
     "      try{localStorage.setItem('strada-world-v1',id);app.save()}catch{}",
     "      location.reload()",
     "      return",
