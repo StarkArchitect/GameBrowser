@@ -441,8 +441,8 @@ if (touchDevice) {
     replace("const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',",
       "const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
       'race creator and sprint page labels');
-    replace("        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
-      "        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('sprints','Sector sprint series','timer')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
+    replace("        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
+      "        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('sprints','Sector sprint series','timer')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')",
       'pause menu sprint entry');
     replace("        missionRows+row('tuning','Tune current car','tune')+active+'</div>'",
       "        missionRows+row('sprints','Sector sprint series','timer')+row('tuning','Tune current car','tune')+active+'</div>'",
@@ -648,8 +648,8 @@ export function setWorld(id){
   replace("const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
     "const labelsMap={pause:'Pause',worlds:'Worlds & routes',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
     'world picker title');
-  replace("bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')",
-    "bookmark+row('route','Route map','pin')+row('worlds','Worlds & routes','globe')+challenge+times+row('career','Career & rewards','trophy')",
+  replace("(!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')",
+    "(!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+row('worlds','Worlds & routes','globe')+challenge+times+row('career','Career & rewards','trophy')",
     'pause menu world entry');
   const worldPage=[
     "    if(this.page==='worlds'){",
