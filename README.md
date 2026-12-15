@@ -23,3 +23,8 @@ The original upstream MIT license and the included Three.js license remain part 
 
 - Upstream: https://github.com/Leonxlnx/Strada
 - Upstream game: https://strada-passo-sera.lexn8.chatgpt.site/
+
+
+## First-time publishing
+
+If the first Actions run stops at **Configure GitHub Pages** with “Get Pages site failed”, open [GameBrowser → Settings → Pages](https://github.com/StarkArchitect/GameBrowser/settings/pages), set **Build and deployment → Source** to **GitHub Actions**, then save. After that, open [Actions](https://github.com/StarkArchitect/GameBrowser/actions), select **Build and deploy STRADA Mobile Edition**, and choose **Run workflow**. The next run builds and publishes the game.
