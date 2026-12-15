@@ -71,7 +71,9 @@ export class Career {
     return level>=3?null:parts[part].cost[level];
   }
   upgrade(part){
-    if(!parts[part]||this.active)return {ok:false,reason:this.active?'Finish or abandon your active career mission first.':'Unknown upgrade.'};
+    if(!parts[part])return {ok:false,reason:'Unknown upgrade.'};
+    if(this.active)return {ok:false,reason:'Finish or abandon your active career mission first.'};
+    if(this.app.state.competing||this.app.state.racing)return {ok:false,reason:'Vehicle tuning is available in free drive, not during races or time trials.'};
     const car=this.app.state.carId;
     const level=this.upgrades(car)[part];
     const cost=this.price(part,car);
