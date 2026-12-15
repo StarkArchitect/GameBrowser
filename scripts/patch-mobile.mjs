@@ -256,8 +256,8 @@ if (touchDevice) {
     }
     replace("const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',",
       "const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',", 'page titles');
-    replace("        bookmark+row('route','Route map','pin')+challenge+times+\n        row('photo','Photo mode','photo')",
-      "        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')", 'pause menu');
+    replace("        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+\n        row('photo','Photo mode','photo')",
+      "        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')", 'pause menu');
     replace("       row('workshop','Customise','tune',icon('arrow',15))+'</div>'",
       "       row('workshop','Customise','tune',icon('arrow',15))+row('tuning','Performance tuning','tune')+'</div>'", 'garage tuning');
 
