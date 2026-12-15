@@ -75,6 +75,7 @@ function write(file, content) {
   #touch>div{bottom:calc(env(safe-area-inset-bottom,0px) + 13px);gap:8px}
   #touch button{min-width:48px;min-height:54px;background:rgba(12,18,23,.76);backdrop-filter:blur(5px)}
 }
+#strada-build-tag{position:fixed;z-index:6;right:calc(env(safe-area-inset-right,0px) + 8px);bottom:calc(env(safe-area-inset-bottom,0px) + 5px);padding:3px 6px;border:1px solid #ffffff20;border-radius:4px;background:#070c10a8;color:#c8d0d4aa;font:700 8px/1 system-ui,-apple-system,sans-serif;letter-spacing:.12em;pointer-events:none;user-select:none}
 `;
   if (!content.includes('STRADA mobile edition: larger, safer touch targets')) {
     write(file, content + mobileCss);
@@ -88,6 +89,15 @@ function write(file, content) {
 
 if (touchDevice) {
   document.documentElement.classList.add('strada-mobile');
+  const addBuildTag = () => {
+    if (document.getElementById('strada-build-tag') || !document.body) return;
+    const tag = document.createElement('div');
+    tag.id = 'strada-build-tag';
+    tag.textContent = 'STRADA · v1.6.0';
+    document.body.append(tag);
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addBuildTag, { once: true });
+  else addBuildTag();
 
   // Keep the display awake during play on browsers that implement Screen Wake Lock.
   let wakeLock = null;
@@ -493,4 +503,178 @@ if (touchDevice) {
   }
 }
 
-console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sector sprints and custom race creator.');
+
+/* MULTI-WORLD ROUTE PROFILES */
+{
+  const { file, content } = read('src/route.js');
+  let updated = content;
+  const replace = (needle, replacement, label) => {
+    if (!updated.includes(needle)) throw new Error('Could not patch route.js: ' + label);
+    updated = updated.replace(needle, replacement);
+  };
+  replace('export const sections=[', 'export let sections=[', 'mutable section catalogue');
+  replace("export const finishName='Punta Stella'", "export let finishName='Punta Stella'", 'mutable finish name');
+  replace('export const towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]',
+    'export let towns=[[2096,2392],[3248,3520],[7792,8544],[9632,9920],[10720,11112],[12128,12400],[15304,15648],[18640,18840],[21456,21920],[23232,23472]]',
+    'mutable town zones');
+  replace('export const forests=[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]',
+    'export let forests=[[185,593],[1100,1440],[1730,1920],[2512,2776],[3696,5312],[5528,5856],[6224,7056],[7384,7624],[9440,9592],[11592,11960],[12600,12880],[13296,13904],[15016,15208],[15920,16200],[18360,18592],[19360,19648],[22064,22416]]',
+    'mutable forest zones');
+  replace("const {clamp,lerp}=MathUtils", "const {clamp,lerp}=MathUtils", 'math defaults');
+  const profileCode = `
+const originalSections=sections,originalTowns=towns,originalForests=forests;
+const makeSections=names=>names.map((name,i)=>({name,label:name,start:i*STAGE}));
+const worldProfiles={
+  passo:{
+    name:'Passo Sera',finish:'Punta Stella',seed:0,turning:1,altitude:1,relief:1,rockiness:1,
+    sections:originalSections,towns:originalTowns,forests:originalForests
+  },
+  blackpine:{
+    name:'Black Pine Rally',finish:'Pinecrest Summit',seed:0x4a17d3,turning:1.13,altitude:1.16,relief:1.12,rockiness:1.08,
+    sections:makeSections(['Pinewater Lake','Wolfwood Forest','Old Mill Village','Dark Ridge Valley','Black Pine Pass','Northwood Lookout']),
+    towns:[[1510,1840],[5660,5920],[9920,10240],[14560,14920],[19480,19840],[22200,22520]],
+    forests:[[90,2460],[2860,3940],[4380,7560],[8120,9640],[10480,13920],[15120,18720],[19760,23960]]
+  },
+  riviera:{
+    name:'Riviera Run',finish:'Porto Sole',seed:0x19bca7,turning:.84,altitude:.78,relief:.76,rockiness:.68,
+    sections:makeSections(['Bluewater Bay','Olive Coast','Porto Vecchio','Sunlit Valley','Cliffside Road','Golden Riviera']),
+    towns:[[760,1260],[3920,4380],[7120,7720],[10120,10720],[13680,14240],[17760,18320],[21120,21800]],
+    forests:[[280,760],[2840,3360],[6120,6580],[9240,9680],[12160,12600],[15840,16320],[19120,19520],[22640,23080]]
+  }
+};
+export const worldOptions=Object.freeze([
+  {id:'passo',name:'Passo Sera',description:'The original alpine lake-to-coast drive.'},
+  {id:'blackpine',name:'Black Pine Rally',description:'A tighter, higher route through dense evergreen forest.'},
+  {id:'riviera',name:'Riviera Run',description:'A faster, lower coastal route with open slopes and more villages.'}
+]);
+export let worldId='passo',worldName='Passo Sera';
+let worldSeed=0,pathProfile=worldProfiles.passo;
+export function setWorld(id){
+  const profile=worldProfiles[id]||worldProfiles.passo;
+  if(profile===pathProfile)return worldId;
+  pathProfile=profile;
+  worldId=id in worldProfiles?id:'passo';
+  worldName=profile.name;
+  finishName=profile.finish;
+  sections=profile.sections;
+  towns=profile.towns;
+  forests=profile.forests;
+  worldSeed=profile.seed;
+  buildPath();
+  return worldId;
+}
+`;
+  if (!updated.includes('const originalSections=sections')) {
+    replace('export const ranges=(d,arr,pad=0)=>{', profileCode+'\nexport const ranges=(d,arr,pad=0)=>{', 'world profile definitions');
+  }
+  replace('  let x=seed|0', '  let x=(seed^worldSeed)|0', 'world-specific deterministic scenery seed');
+  replace('  let k=Math.imul(i^0x51b7028f,0x68e31da4)', '  let k=Math.imul(i^worldSeed^0x51b7028f,0x68e31da4)', 'world-specific terrain noise seed');
+  replace('    const twist=[.9,.93,.84,1.04,1.16,.90][sec]', '    const twist=[.9,.93,.84,1.04,1.16,.90][sec]*pathProfile.turning',
+    'route curvature profile');
+  replace('    Y[i]=sampleSpline(elevation,d,hi)+1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047)',
+    '    Y[i]=sampleSpline(elevation,d,hi)*pathProfile.altitude+pathProfile.relief*(1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047))',
+    'route elevation profile');
+  replace('buildPath()\nconst get=', 'buildPath()\nconst get=', 'initial route creation');
+  replace('const rocky=(noise(d/21,l/9)+.55*noise(d/7,l/3)+.2*noise(d/2,l/1.26))*Math.min(3.1,.07+a*.128)',
+    'const rocky=(noise(d/21,l/9)+.55*noise(d/7,l/3)+.2*noise(d/2,l/1.26))*Math.min(3.1,.07+a*.128)*pathProfile.rockiness',
+    'route-specific terrain roughness');
+  write(file, updated);
+}
+
+// Main page chooses a persisted route before the driving/renderer objects are created.
+{
+  const { file, content } = read('src/main.js');
+  let updated = content;
+  if (!updated.includes("import {clamp,tunnelShade,sections,setWorld} from './route.js'")) {
+    updated = updated.replace(
+      "import {clamp,tunnelShade,sections} from './route.js'\n",
+      "import {clamp,tunnelShade,sections,setWorld} from './route.js'\n"
+    );
+  }
+  if (!updated.includes("setWorld(localStorage.getItem('strada-world-v1')")) {
+    updated = updated.replace(
+      "  constructor(){\n    this.prefs=settings()",
+      "  constructor(){\n    try{setWorld(localStorage.getItem('strada-world-v1')||'passo')}catch{setWorld('passo')}\n    this.prefs=settings()"
+    );
+  }
+  write(file, updated);
+}
+
+// The scenery worker receives the same route profile before it creates road,
+// forest or soil packets, preventing the main view and worker geometry diverging.
+{
+  const { file, content } = read('src/scatter-worker.js');
+  let updated = content;
+  if (!updated.includes("import {CHUNK,setWorld} from './route.js'")) {
+    updated = updated.replace("import {CHUNK} from './route.js'\n", "import {CHUNK,setWorld} from './route.js'\n");
+  }
+  if (!updated.includes("data.kind==='world'")) {
+    updated = updated.replace(
+      "if(typeof self!=='undefined')self.onmessage=({data:{kind,index}})=>{",
+      "if(typeof self!=='undefined')self.onmessage=({data})=>{\n  if(data?.kind==='world'){setWorld(data.id);supports.clear();return}\n  const {kind,index}=data"
+    );
+  }
+  write(file, updated);
+}
+{
+  const { file, content } = read('src/landscape.js');
+  let updated = content;
+  if (!updated.includes("import {CHUNK,worldId} from './route.js'")) {
+    updated = updated.replace("import {CHUNK} from './route.js'\n", "import {CHUNK,worldId} from './route.js'\n");
+  }
+  if (!updated.includes("this.worker.postMessage({kind:'world',id:worldId})")) {
+    updated = updated.replace(
+      "      this.worker.onerror=()=>{this.worker?.terminate();this.worker=null}\n",
+      "      this.worker.onerror=()=>{this.worker?.terminate();this.worker=null}\n      this.worker.postMessage({kind:'world',id:worldId})\n"
+    );
+  }
+  write(file, updated);
+}
+
+// A route-picker page switches worlds through a clean reload. Career data,
+// credits and vehicle tuning remain in their existing local save.
+{
+  const { file, content } = read('src/menu.js');
+  let updated = content;
+  const replace = (needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not patch menu.js: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  if(!updated.includes("import {worldOptions,worldId,worldName} from './route.js'")){
+    replace("import {careerMissions,sprintEvents} from './career.js'\n",
+      "import {careerMissions,sprintEvents} from './career.js'\nimport {worldOptions,worldId,worldName} from './route.js'\n",
+      'world picker import');
+  }
+  replace("const labelsMap={pause:'Pause',career:'Career',",
+    "const labelsMap={pause:'Pause',worlds:'Worlds & routes',career:'Career',",
+    'world picker title');
+  replace("bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')",
+    "bookmark+row('route','Route map','pin')+row('worlds','Worlds & routes','globe')+challenge+times+row('career','Career & rewards','trophy')",
+    'pause menu world entry');
+  const worldPage=[
+    "    if(this.page==='worlds'){",
+    "      const choices=worldOptions.map((world,i)=>row('world-'+world.id,world.name,'#'+String(i+1).padStart(2,'0'),world.id===worldId?'CURRENT':'SELECT')).join('')",
+    "      body='<div class=stack><div class=kicker>WORLD SELECT &nbsp; / &nbsp; '+worldName+'</div><div class=subhead>Choose your road</div><div class=detail>Each world has its own generated road layout, elevation profile, terrain variation and forest/village distribution. Your career credits and vehicle upgrades are kept when you switch.</div>'+choices+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join('\n')+'\n';
+  if(!updated.includes("if(this.page==='worlds'){"))replace("    if(this.page==='sprints'){\n",worldPage+"    if(this.page==='sprints'){\n",'world picker page');
+  const worldActions=[
+    "    if(name==='worlds'){this.go('worlds');return}",
+    "    if(name.startsWith('world-')){",
+    "      const id=name.slice(6)",
+    "      if(!worldOptions.some(world=>world.id===id))return",
+    "      if(app.career?.active){app.hud.toast('Finish or abandon your active event before switching worlds.',2.5);return}",
+    "      try{localStorage.setItem('strada-world-v1',id);app.save()}catch{}",
+    "      location.reload()",
+    "      return",
+    "    }"
+  ];
+  if(!updated.includes("if(name==='worlds'){this.go('worlds');return}"))replace(
+    "    app.audio.cue('confirm')\n",
+    "    app.audio.cue('confirm')\n"+worldActions.join('\n')+'\n',
+    'world picker actions');
+  write(file,updated);
+}
+
+console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sprints, custom races and route worlds.');
