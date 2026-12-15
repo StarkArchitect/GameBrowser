@@ -645,8 +645,8 @@ export function setWorld(id){
       "import {careerMissions,sprintEvents} from './career.js'\nimport {worldOptions,worldId,worldName} from './route.js'\n",
       'world picker import');
   }
-  replace("const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
-    "const labelsMap={pause:'Pause',worlds:'Worlds & routes',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
+  replace("const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
+    "const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',worlds:'Worlds & routes',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
     'world picker title');
   replace("(!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')",
     "(!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+row('worlds','Worlds & routes','globe')+challenge+times+row('career','Career & rewards','trophy')",
