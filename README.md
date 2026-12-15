@@ -1,0 +1,25 @@
+# STRADA — Passo Sera (Mobile Edition)
+
+This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https://github.com/Leonxlnx/Strada), using its original game code and assets as the source of truth.
+
+## What this repository changes
+
+- Keeps the original 24 km road, three cars, cockpit views, driving simulation, traffic, weather, damage, races and time trials.
+- Improves touch target sizes and safe-area spacing on iPhone landscape.
+- Uses km/h for new player profiles.
+- Shows a dismissible landscape-orientation hint on touch devices.
+- Requests the Screen Wake Lock API while playing when the browser supports it.
+- Builds the game as a static site for GitHub Pages.
+
+The upstream game already has touch controls; this edition tunes them rather than replacing the original driving system.
+
+## Build
+
+GitHub Actions clones the upstream public repository at build time, applies the mobile patch in `scripts/patch-mobile.mjs`, runs `npm ci` and `npm run build`, then deploys `dist/` to GitHub Pages.
+
+The original upstream MIT license and the included Three.js license remain part of the built source. See the upstream repository for its complete source, asset credits and license details.
+
+## Source
+
+- Upstream: https://github.com/Leonxlnx/Strada
+- Upstream game: https://strada-passo-sera.lexn8.chatgpt.site/
