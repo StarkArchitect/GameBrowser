@@ -1,0 +1,191 @@
+import {lineup} from './motor.js';
+import {setup} from './chassis.js';
+
+export const careerMissions = [
+  {id:'first-road',name:'First Road',route:'Lago di Sera → Bosco Verde',start:0,end:4000,goal:'Drive the opening 4 km without needing a recovery.',maxRecoveries:0,reward:250,xp:120},
+  {id:'traffic-flow',name:'Traffic Flow',route:'Bosco Verde → San Luca',start:4000,end:8000,goal:'Complete the 4 km sector and overtake at least 3 cars.',minPasses:3,maxRecoveries:1,reward:350,xp:180},
+  {id:'rain-line',name:'Rain Line',route:'San Luca → Val di Rocca',start:8000,end:12000,goal:'Cover the sector in heavy rain. One recovery is allowed.',weather:2,maxRecoveries:1,reward:420,xp:220},
+  {id:'summit-run',name:'Summit Run',route:'Val di Rocca → Passo delle Aquile',start:12000,end:16000,goal:'Reach 100 km/h at least once and finish the climb.',minPeak:100,maxRecoveries:1,reward:500,xp:260},
+  {id:'coast-drive',name:'Coast Drive',route:'Passo delle Aquile → Costa d’Oro',start:16000,end:20000,goal:'Complete the coastal sector and overtake 2 cars.',minPasses:2,maxRecoveries:1,reward:600,xp:320},
+  {id:'club-cup',name:'Club Cup',route:'Lago di Sera → Punta Stella',mode:'race',start:0,end:24000,goal:'Finish the 6-car road race on the podium.',reward:1000,xp:600}
+];
+
+const parts = {
+  engine:{label:'Engine',effects:['+8% power','+16% power','+24% power'],cost:[150,275,425]},
+  tyres:{label:'Tyres',effects:['+4% grip','+8% grip','+12% grip'],cost:[120,225,375]},
+  weight:{label:'Weight reduction',effects:['−2.5% mass','−5% mass','−7.5% mass'],cost:[160,280,440]},
+  gearbox:{label:'Gearbox',effects:['+2.5% top speed','+5% top speed','+7.5% top speed'],cost:[140,250,400]}
+};
+const emptyUpgrades=()=>({engine:0,tyres:0,weight:0,gearbox:0});
+const storeKey='strada-career-v1';
+const finite=(v,lo,hi)=>Number.isFinite(v)?Math.max(lo,Math.min(hi,Math.round(v))):lo;
+
+export class Career {
+  constructor(app){
+    this.app=app;
+    this.active=null;
+    this.previousWeather=null;
+    this.starting=false;
+    this.lastResult=null;
+    this.data=this.load();
+    this.applyToState();
+  }
+  load(){
+    try{
+      const raw=JSON.parse(localStorage.getItem(storeKey)||'{}');
+      const upgrades={};
+      for(let i=0;i<lineup.length;i++){
+        const u=raw.upgrades?.[i]||{};
+        upgrades[i]={
+          engine:finite(u.engine,0,3),tyres:finite(u.tyres,0,3),
+          weight:finite(u.weight,0,3),gearbox:finite(u.gearbox,0,3)
+        };
+      }
+      return {
+        credits:finite(raw.credits,0,999999),
+        xp:finite(raw.xp,0,999999),
+        completed:Array.isArray(raw.completed)?[...new Set(raw.completed.filter(n=>Number.isInteger(n)&&n>=0&&n<careerMissions.length))]:[],
+        upgrades
+      };
+    }catch{
+      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()]))};
+    }
+  }
+  save(){
+    try{localStorage.setItem(storeKey,JSON.stringify(this.data))}catch{}
+  }
+  level(){return 1+Math.floor(Math.sqrt(this.data.xp/250))}
+  upgrades(car=this.app.state.carId){return this.data.upgrades[car]||emptyUpgrades()}
+  applyToState(){
+    if(!this.app.state)return;
+    this.app.state.tuning={...this.upgrades(this.app.state.carId)};
+  }
+  isUnlocked(index){return index===0||this.data.completed.includes(index-1)}
+  status(index){
+    if(this.data.completed.includes(index))return 'COMPLETE';
+    if(this.active?.index===index)return 'IN PROGRESS';
+    return this.isUnlocked(index)?'AVAILABLE':'LOCKED';
+  }
+  price(part,car=this.app.state.carId){
+    const level=this.upgrades(car)[part];
+    return level>=3?null:parts[part].cost[level];
+  }
+  upgrade(part){
+    if(!parts[part]||this.active)return {ok:false,reason:this.active?'Finish or abandon your active career mission first.':'Unknown upgrade.'};
+    const car=this.app.state.carId;
+    const level=this.upgrades(car)[part];
+    const cost=this.price(part,car);
+    if(cost==null)return {ok:false,reason:'This upgrade is already at maximum level.'};
+    if(this.data.credits<cost)return {ok:false,reason:'Not enough credits. Complete more career missions.'};
+    this.data.credits-=cost;
+    this.data.upgrades[car][part]++;
+    this.save();
+    this.applyToState();
+    this.app.state.setRatio?.(true);
+    this.app.invalidate();
+    return {ok:true,reason:parts[part].label+' upgraded to Stage '+(level+1)+'.'};
+  }
+  start(index){
+    const mission=careerMissions[index];
+    if(!mission)return false;
+    if(this.active){
+      if(this.active.index===index){this.app.menu.close();return true}
+      return false;
+    }
+    if(this.data.completed.includes(index)||!this.isUnlocked(index))return false;
+    this.active={
+      index,mode:mission.mode||'drive',start:mission.start,end:mission.end,
+      passes:0,recoveries:0,peak:0
+    };
+    this.lastResult=null;
+    this.previousWeather=this.app.prefs.weather;
+    this.starting=true;
+    if(mission.weather!=null&&this.app.prefs.weather!==mission.weather){
+      this.app.prefs.weather=mission.weather;
+      this.app.applyPrefs();
+    }
+    this.app.restart(mission.start,mission.mode==='race'?'race':'drive');
+    this.applyToState();
+    this.starting=false;
+    return true;
+  }
+  restoreWeather(){
+    if(this.previousWeather==null)return;
+    const old=this.previousWeather;
+    this.previousWeather=null;
+    if(this.app.prefs.weather!==old){
+      this.app.prefs.weather=old;
+      this.app.applyPrefs();
+    }
+  }
+  onRestart(){
+    if(this.starting||!this.active)return;
+    this.active=null;
+    this.restoreWeather();
+    this.app.hud.toast('Career mission cancelled',2);
+  }
+  event(type){
+    if(!this.active)return;
+    if(type==='recover')this.active.recoveries++;
+    if(type==='pass')this.active.passes++;
+    if(type==='finish'&&this.active.mode==='race'){
+      const place=this.app.state.race?.place||99;
+      this.complete(place<=3,place<=3?'Podium finish':'Finish in the top 3 to earn the Club Cup reward.',false);
+    }
+  }
+  tick(state){
+    const active=this.active;
+    if(!active||active.mode!=='drive'||state.mode!=='drive')return;
+    active.peak=Math.max(active.peak,state.kmh||0);
+    if(state.d<active.end)return;
+    const mission=careerMissions[active.index];
+    const passes=state.passes-active.passes;
+    let reason='';
+    let success=true;
+    if(active.recoveries>(mission.maxRecoveries??99)){success=false;reason='Too many recoveries.'}
+    else if(passes<(mission.minPasses||0)){success=false;reason='You needed '+mission.minPasses+' overtakes; completed '+passes+'.'}
+    else if(active.peak<(mission.minPeak||0)){success=false;reason='Reach at least '+mission.minPeak+' km/h during this sector.'}
+    this.complete(success,reason,true);
+  }
+  complete(success,reason='',showPage=true){
+    const active=this.active;
+    if(!active)return;
+    const mission=careerMissions[active.index];
+    if(success){
+      if(!this.data.completed.includes(active.index))this.data.completed.push(active.index);
+      this.data.credits=Math.min(999999,this.data.credits+mission.reward);
+      this.data.xp=Math.min(999999,this.data.xp+mission.xp);
+      this.lastResult={success:true,name:mission.name,reward:mission.reward,xp:mission.xp,reason:'Mission complete. New rewards are ready.'};
+    }else{
+      this.lastResult={success:false,name:mission.name,reward:0,xp:0,reason:reason||'Mission failed. Try again.'};
+    }
+    this.active=null;
+    this.save();
+    this.restoreWeather();
+    if(showPage)this.app.menu.show('careerFinish');
+    else if(success)this.app.hud.toast('Career complete · +'+mission.reward+' credits',3);
+    else this.app.hud.toast('Career failed · '+(reason||'Try again'),3);
+  }
+  abandon(){
+    if(!this.active)return;
+    this.active=null;
+    this.restoreWeather();
+    this.app.menu.close();
+    this.app.hud.toast('Career mission abandoned',2);
+  }
+  getPartInfo(part,car=this.app.state.carId){
+    const level=this.upgrades(car)[part];
+    const next=level<3?parts[part].effects[level]:'MAX LEVEL';
+    const cost=this.price(part,car);
+    return {label:parts[part].label,level,next,cost};
+  }
+  vehicleStats(car=this.app.state.carId){
+    const u=this.upgrades(car),v=lineup[car];
+    return {
+      power:Math.round(v.power*(1+.08*u.engine)),
+      weight:Math.round(v.weight*(1-.025*u.weight)),
+      grip:(v.grip*(1+.04*u.tyres)).toFixed(2),
+      speed:Math.round(v.speed*(1+.025*u.gearbox))
+    };
+  }
+}
