@@ -26,7 +26,7 @@ function write(file, content) {
 {
   const { file, content } = read('src/boot.js');
   if (!content.includes("import './mobile-enhancements.js'")) {
-    write(file, "import './mobile-enhancements.js'\\n" + content);
+    write(file, "import './mobile-enhancements.js'\n" + content);
   }
 }
 
