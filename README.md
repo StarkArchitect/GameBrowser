@@ -9,6 +9,10 @@ This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https:/
 - Uses km/h for new player profiles.
 - Shows a dismissible landscape-orientation hint on touch devices.
 - Requests the Screen Wake Lock API while playing when the browser supports it.
+- Adds a mobile-only STRADA+ dashboard with live speed, gear, RPM, trip distance, route sector and FPS telemetry.
+- Adds a drift-scoring challenge with combo multipliers and on-device personal-best records.
+- Adds a configurable 80–180 km/h speed alert and quick actions for camera, cruise, repair, photo mode and restarting a drive.
+- Keeps the added dashboard DOM-only and updates it at a low refresh rate so it does not add 3D scene workload.
 - Builds the game as a static site for GitHub Pages.
 
 The upstream game already has touch controls; this edition tunes them rather than replacing the original driving system.
