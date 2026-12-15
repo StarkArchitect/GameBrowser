@@ -1,5 +1,6 @@
 import {lineup} from './motor.js';
 import {setup} from './chassis.js';
+import {worldId} from './route.js';
 
 export const sprintEvents = [
   {name:'Lakeside Sprint',section:'Lago di Sera',start:0,end:4000,gold:210,silver:255},
@@ -50,19 +51,25 @@ export class Career {
           weight:finite(u.weight,0,3),gearbox:finite(u.gearbox,0,3)
         };
       }
+      const savedWorldSprints=Array.isArray(raw.sprintsByWorld?.[worldId])?raw.sprintsByWorld[worldId]:(worldId==='passo'&&Array.isArray(raw.sprints)?raw.sprints:[]);
       return {
         credits:finite(raw.credits,0,999999),
         xp:finite(raw.xp,0,999999),
         completed:Array.isArray(raw.completed)?[...new Set(raw.completed.filter(n=>Number.isInteger(n)&&n>=0&&n<careerMissions.length))]:[],
         upgrades,
-        sprints:Array.from({length:sprintEvents.length},(_,i)=>({best:finite(raw.sprints?.[i]?.best,0,99999),medals:finite(raw.sprints?.[i]?.medals,0,3),cleared:!!raw.sprints?.[i]?.cleared}))
+        sprints:Array.from({length:sprintEvents.length},(_,i)=>({best:finite(savedWorldSprints[i]?.best,0,99999),medals:finite(savedWorldSprints[i]?.medals,0,3),cleared:!!savedWorldSprints[i]?.cleared})),
+        sprintsByWorld:raw.sprintsByWorld&&typeof raw.sprintsByWorld==='object'?raw.sprintsByWorld:{}
       };
     }catch{
       return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
     }
   }
   save(){
-    try{localStorage.setItem(storeKey,JSON.stringify(this.data))}catch{}
+    try{
+      this.data.sprintsByWorld=this.data.sprintsByWorld||{};
+      this.data.sprintsByWorld[worldId]=this.data.sprints;
+      localStorage.setItem(storeKey,JSON.stringify(this.data))
+    }catch{}
   }
   level(){return 1+Math.floor(Math.sqrt(this.data.xp/250))}
   upgrades(car=this.app.state.carId){return this.data.upgrades[car]||emptyUpgrades()}
