@@ -254,8 +254,8 @@ if (touchDevice) {
       replace("import {tracks} from './audio.js'\n",
         "import {tracks} from './audio.js'\nimport {careerMissions} from './career.js'\n", 'career missions');
     }
-    replace("const labelsMap={pause:'Pause',race:'Road race',",
-      "const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',", 'page titles');
+    replace("const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',",
+      "const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',", 'page titles');
     replace("        bookmark+row('route','Route map','pin')+challenge+times+\n        row('photo','Photo mode','photo')",
       "        bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')", 'pause menu');
     replace("       row('workshop','Customise','tune',icon('arrow',15))+'</div>'",
