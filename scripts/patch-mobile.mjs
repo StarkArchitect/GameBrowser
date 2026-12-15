@@ -645,8 +645,8 @@ export function setWorld(id){
       "import {careerMissions,sprintEvents} from './career.js'\nimport {worldOptions,worldId,worldName} from './route.js'\n",
       'world picker import');
   }
-  replace("const labelsMap={pause:'Pause',career:'Career',",
-    "const labelsMap={pause:'Pause',worlds:'Worlds & routes',career:'Career',",
+  replace("const labelsMap={pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
+    "const labelsMap={pause:'Pause',worlds:'Worlds & routes',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',sprints:'Sector sprints',race:'Race creator',",
     'world picker title');
   replace("bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')",
     "bookmark+row('route','Route map','pin')+row('worlds','Worlds & routes','globe')+challenge+times+row('career','Career & rewards','trophy')",
