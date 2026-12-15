@@ -473,16 +473,17 @@ if (touchDevice) {
     }
     const actionBlock = [
       "    if(name==='sprints'){this.go('sprints');return}",
+      "    if(name==='sprint-retry'){",
+      "      const index=app.career.lastResult?.index",
+      "      if(index!=null)app.career.startSprint(index)",
+      "      return",
+      "    }",
       "    if(name.startsWith('sprint-')){",
       "      const index=Number(name.slice(7))",
       "      if(!app.career.startSprint(index))app.hud.toast('Finish or abandon your active event first.',2.5)",
       "      return",
       "    }",
-      "    if(name==='sprint-retry'){",
-      "      const index=app.career.lastResult?.index",
-      "      if(index!=null)app.career.startSprint(index)",
-      "      return",
-      "    }"
+      "    "
     ].join('\n')+'\n';
     if (!updated.includes("if(name==='sprints'){this.go('sprints');return}")) {
       replace("    app.audio.cue('confirm')\n",
