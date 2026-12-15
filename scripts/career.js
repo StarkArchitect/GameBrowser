@@ -112,7 +112,7 @@ export class Career {
       this.data.xp=Math.min(999999,this.data.xp+xp);
     }
     this.lastResult={
-      success:true,type:'sprint',name:event.name,time,medals,reward,xp,
+      success:true,type:'sprint',index:active.index,name:event.name,time,medals,reward,xp,
       newRecord:record,reason:medals===3?'Gold medal — excellent pace.':medals===2?'Silver medal — strong run.':'Bronze medal — event completed.'
     };
     this.active=null;
