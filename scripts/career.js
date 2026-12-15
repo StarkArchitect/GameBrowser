@@ -16,7 +16,7 @@ export const careerMissions = [
   {id:'rain-line',name:'Rain Line',route:'San Luca → Val di Rocca',start:8000,end:12000,goal:'Cover the sector in heavy rain. One recovery is allowed.',weather:2,maxRecoveries:1,reward:420,xp:220},
   {id:'summit-run',name:'Summit Run',route:'Val di Rocca → Passo delle Aquile',start:12000,end:16000,goal:'Reach 100 km/h at least once and finish the climb.',minPeak:100,maxRecoveries:1,reward:500,xp:260},
   {id:'coast-drive',name:'Coast Drive',route:'Passo delle Aquile → Costa d’Oro',start:16000,end:20000,goal:'Complete the coastal sector and overtake 2 cars.',minPasses:2,maxRecoveries:1,reward:600,xp:320},
-  {id:'club-cup',name:'Club Cup',route:'Lago di Sera → Punta Stella',mode:'race',start:0,end:24000,goal:'Finish the 6-car road race on the podium.',reward:1000,xp:600}
+  {id:'club-cup',name:'Club Cup',route:'Lago di Sera → Punta Stella',mode:'race',start:0,end:24000,goal:'Finish the road race on the podium.',reward:1000,xp:600}
 ];
 
 const parts = {
@@ -100,20 +100,25 @@ export class Career {
     const previous=this.data.sprints[active.index];
     const medals=time<=event.gold?3:time<=event.silver?2:1;
     const firstClear=!previous.cleared;
+    const oldMedals=previous.medals;
+    const medalUpgrade=medals>oldMedals;
     const record=!previous.best||time<previous.best;
     if(record)previous.best=time;
-    previous.medals=Math.max(previous.medals,medals);
+    previous.medals=Math.max(oldMedals,medals);
     previous.cleared=true;
     let reward=0,xp=0;
     if(firstClear){
       reward=100+medals*50;
       xp=80+medals*30;
+    }else if(medalUpgrade){
+      reward=(medals-oldMedals)*40;
+      xp=(medals-oldMedals)*25;
       this.data.credits=Math.min(999999,this.data.credits+reward);
       this.data.xp=Math.min(999999,this.data.xp+xp);
     }
     this.lastResult={
       success:true,type:'sprint',index:active.index,name:event.name,time,medals,reward,xp,
-      newRecord:record,reason:medals===3?'Gold medal — excellent pace.':medals===2?'Silver medal — strong run.':'Bronze medal — event completed.'
+      newRecord:record,medalUpgrade,reason:medals===3?'Gold medal — excellent pace.':medals===2?'Silver medal — strong run.':'Bronze medal — event completed.'
     };
     this.active=null;
     this.save();
