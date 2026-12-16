@@ -992,4 +992,93 @@ console.log('Applied STRADA Rivals v1.10.0: global leaderboards for time trials,
 }
 console.log('Connected the original Private Drive client to the optional hosted API and restored first-run room creation.');
 
+
+/* EVOFOX ONE S — iPHONE CONTROLLER SUPPORT */
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not configure controller preferences: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  if(!updated.includes('padDeadzone:.10')){
+    replace("    steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,\n",
+      "    steering:0,reach:1,controlSize:1,contrast:1,leftPedals:false,padDeadzone:.10,\n",'controller deadzone default');
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/input.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not configure controller input: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("const deadZone=x=>Math.sign(x)*clamp((Math.abs(x)-.098)/.902,0,1)",
+    "const deadZone=(x,zone=.098)=>Math.sign(x)*clamp((Math.abs(x)-zone)/Math.max(.01,1-zone),0,1)",'adjustable deadzone');
+  replace("    this.pad=null\n    this.feedback=new Feedback()",
+    "    this.pad=null\n    this.rawPad=null\n    this.lastButton='—'\n    this.feedback=new Feedback()",'controller diagnostics state');
+  replace("    addEventListener('gamepaddisconnected',()=>{this.pad=null;this.pressed=[];this.feedback.attach(null)})",
+    "    addEventListener('gamepadconnected',()=>{this.readPads=true})\n    addEventListener('gamepaddisconnected',()=>{this.pad=null;this.rawPad=null;this.pressed=[];this.lastButton='—';this.feedback.attach(null)})",'controller connection events');
+  replace("    if(this.readPads)try{pad=navigator.getGamepads?.()}catch{this.readPads=false}\n    this.pad=null",
+    "    if(this.readPads)try{pad=navigator.getGamepads?.()}catch{this.readPads=false}\n    this.rawPad=pad?Array.from(pad).find(p=>p&&p.connected)||null:null\n    this.pad=null",'raw controller discovery');
+  replace("        if(active&&!this.pressed[i]){\n          this.controller=true",
+    "        if(active&&!this.pressed[i]){\n          this.lastButton=['A','B','X','Y','LB','RB','LT','RT','VIEW','MENU','L3','R3','D-PAD UP','D-PAD DOWN','D-PAD LEFT','D-PAD RIGHT'][i]||('BUTTON '+i)\n          this.controller=true",'last pressed button');
+  replace("        v.turn=deadZone(p.axes[0]||0)\n        v.brake=deadZone(val(6));v.throttle=deadZone(val(7))",
+    "        const steeringDeadzone=clamp(Number(app.prefs.padDeadzone??.10),.02,.28)\n        v.turn=deadZone(p.axes[0]||0,steeringDeadzone)\n        v.brake=deadZone(val(6));v.throttle=deadZone(val(7))",'steering deadzone');
+  replace("    v.turn=clamp(v.turn,-1,1)\n    v.look=clamp(v.look,-1,1)\n    return v\n  }\n}",
+    "    v.turn=clamp(v.turn,-1,1)\n    v.look=clamp(v.look,-1,1)\n    const touch=document.getElementById('touch')\n    if(touch)touch.classList.toggle('controllerConnected',!!this.pad&&!app.menu.page)\n    this.updateControllerPanel()\n    return v\n  }\n  updateControllerPanel(){\n    if(this.app.menu?.page!=='controller')return\n    const root=this.app.menu.root,pad=this.rawPad\n    const set=(id,value)=>{const node=root.querySelector('#'+id);if(node)node.textContent=String(value)}\n    const fmt=value=>{const n=Number(value)||0;return (n>0?'+':'')+n.toFixed(2)}\n    if(!pad){\n      set('controller-status','NOT DETECTED · Pair the controller, then press a button or move a stick.')\n      set('controller-name','—');set('controller-mapping','—')\n      set('controller-left-stick','—');set('controller-right-stick','—')\n      set('controller-triggers','—');set('controller-face','—');set('controller-shoulders','—')\n      set('controller-other','—');set('controller-last','—');set('controller-vibration-api','Not available')\n      return\n    }\n    const standard=pad.mapping==='standard'\n    set('controller-status',standard?'CONNECTED · Standard gamepad layout detected.':'CONNECTED · Browser did not report a standard button layout.')\n    set('controller-name',pad.id||'Game controller')\n    set('controller-mapping',pad.mapping||'Unmapped')\n    const axes=pad.axes||[],buttons=pad.buttons||[]\n    const value=i=>Number(buttons[i]?.value)||0\n    const pressed=i=>value(i)>.5\n    set('controller-left-stick',fmt(axes[0])+' / '+fmt(axes[1]))\n    set('controller-right-stick',fmt(axes[2])+' / '+fmt(axes[3]))\n    set('controller-triggers','LT '+Math.round(value(6)*100)+'% · RT '+Math.round(value(7)*100)+'%')\n    set('controller-face',['A','B','X','Y'].filter((_,i)=>pressed(i)).join(' · ')||'—')\n    set('controller-shoulders',['LB','RB'].filter((_,i)=>pressed(i+4)).join(' · ')||'—')\n    set('controller-other',[8,9,10,11,12,13,14,15].filter(pressed).map(i=>['A','B','X','Y','LB','RB','LT','RT','VIEW','MENU','L3','R3','D-PAD UP','D-PAD DOWN','D-PAD LEFT','D-PAD RIGHT'][i]).join(' · ')||'—')\n    set('controller-last',this.lastButton)\n    set('controller-vibration-api',typeof pad.vibrationActuator?.playEffect==='function'?'Available':'Not exposed by this browser')\n  }\n  async testVibration(){\n    const actuator=this.pad?.vibrationActuator\n    if(!actuator||typeof actuator.playEffect!=='function')return false\n    try{\n      await actuator.playEffect('dual-rumble',{duration:180,startDelay:0,weakMagnitude:.55,strongMagnitude:.72})\n      return true\n    }catch{return false}\n  }\n}");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add controller setup menu: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("race:'Road race',","race:'Road race',controller:'Controller setup',",'controller page title');
+  replace("row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')",
+    "row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('controller','Controller setup','gamepad')+row('restart','Restart','restart')",'pause menu');
+  const controllerPage=[
+    "    if(this.page==='controller'){",
+    "      body='<div class=stack><div class=kicker>HARDWARE &nbsp; / &nbsp; EVOFOX ONE S</div><div class=subhead>Controller setup</div>'+",
+    "        '<div class=detail>iPhone pairing: hold RB + Home until the blue LED blinks. Open iPhone Settings → Bluetooth and connect to <b>Xbox Wireless Controller</b>. When the LED becomes steady, return here and press a controller button.</div>'+",
+    "        '<div id=controller-status class=detail>Searching for a controller…</div>'+",
+    "        '<div class=detail>Device: <b id=controller-name>—</b><br>Browser layout: <b id=controller-mapping>—</b></div>'+",
+    "        '<div class=kicker>LIVE STICK &amp; TRIGGER TEST</div>'+",
+    "        stats([['Left stick · X / Y','<span id=controller-left-stick>—</span>'],['Right stick · X / Y','<span id=controller-right-stick>—</span>'],['Triggers · LT / RT','<span id=controller-triggers>—</span>'],['Face buttons · A / B / X / Y','<span id=controller-face>—</span>'],['Bumpers · LB / RB','<span id=controller-shoulders>—</span>'],['View / Menu / stick clicks / D-pad','<span id=controller-other>—</span>'],['Last pressed','<span id=controller-last>—</span>'],['Vibration API','<span id=controller-vibration-api>Not available</span>']])+",
+    "        row('controller-deadzone','Steering deadzone','sliders',Math.round((p.padDeadzone??.10)*100)+'%')+",
+    "        row('set-vibration','Controller vibration','vibration',p.vibration?'ON':'OFF')+",
+    "        row('controller-test-vibration','Test vibration','vibration')+",
+    "        '<div class=detail>Driving map: Left stick = steering · RT = throttle · LT = brake · A = handbrake · X = recovery · Y = camera · View = photo mode · Menu = pause. In Paddles transmission, LB / RB shift down / up. Right stick looks around; pull it down to look back. B goes back in menus.</div>'+",
+    "        row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join('\\n')+'\\n';
+  if(!updated.includes(\"if(this.page==='controller'){\")){
+    replace("    if(this.page==='photo'){\n",controllerPage+"    if(this.page==='photo'){\n",'controller diagnostics page');
+  }
+  const actions=[
+    "    if(name==='controller'){this.go('controller');return}",
+    "    if(name==='controller-deadzone'){const values=[.05,.08,.10,.14,.18];const current=Number(p.padDeadzone??.10);let index=values.reduce((best,value,i)=>Math.abs(value-current)<Math.abs(values[best]-current)?i:best,0);p.padDeadzone=values[(index+1)%values.length];app.save();this.build();app.hud.toast('STEERING DEADZONE · '+Math.round(p.padDeadzone*100)+'%',1.8);return}",
+    "    if(name==='controller-test-vibration'){const ok=await app.input.testVibration();app.hud.toast(ok?'VIBRATION TEST SENT':'Vibration is not exposed by this browser/controller.',2.5);return}"
+  ].join('\\n')+'\\n';
+  if(!updated.includes("if(name==='controller-test-vibration')")){
+    replace("    if(name==='select'){\n",actions+"    if(name==='select'){\n",'controller actions');
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/style.css');
+  const css='\\n/* STRADA gamepad mode: hide touch controls while a standard controller is connected. */\\n#touch.controllerConnected{display:none!important}\\n#controller-status{border:1px solid #ffffff20;border-radius:6px;padding:10px 12px;background:#101820;color:#e8f0f3}\\n';
+  if(!content.includes('STRADA gamepad mode:'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  const updated=content.replace(/STRADA · v1\\.\\d+\\.\\d+/g,'STRADA · v1.14.0');
+  if(updated!==content)write(file,updated);
+}
+console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostics.');
+
 console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sprints, custom races and route worlds.');
