@@ -1071,7 +1071,11 @@ console.log('Connected the original Private Drive client to the optional hosted 
 }
 {
   const {file,content}=read('src/style.css');
-  const css='\\n/* STRADA gamepad mode: hide touch controls while a standard controller is connected. */\\n#touch.controllerConnected{display:none!important}\\n#controller-status{border:1px solid #ffffff20;border-radius:6px;padding:10px 12px;background:#101820;color:#e8f0f3}\\n';
+  const css=[
+    '/* STRADA gamepad mode: hide touch controls while a standard controller is connected. */',
+    '#touch.controllerConnected{display:none!important}',
+    '#controller-status{border:1px solid #ffffff20;border-radius:6px;padding:10px 12px;background:#101820;color:#e8f0f3}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
   if(!content.includes('STRADA gamepad mode:'))write(file,content+css);
 }
 {
