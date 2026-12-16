@@ -93,7 +93,7 @@ if (touchDevice) {
     if (document.getElementById('strada-build-tag') || !document.body) return;
     const tag = document.createElement('div');
     tag.id = 'strada-build-tag';
-    tag.textContent = 'STRADA · v1.8.0';
+    tag.textContent = 'STRADA · v1.9.0';
     document.body.append(tag);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addBuildTag, { once: true });
@@ -681,7 +681,7 @@ export function setWorld(id){
 {
   // Keep the user's requested compact corner build label, with the new version.
   const {file,content}=read('src/mobile-enhancements.js');
-  write(file,content.replace('STRADA · v1.8.0','STRADA · v1.8.0'));
+  write(file,content.replace('STRADA · v1.8.0','STRADA · v1.9.0'));
 }
 {
   const rushSource=fs.readFileSync(new URL('./rush-mode.js',import.meta.url),'utf8');
@@ -807,6 +807,87 @@ export function setWorld(id){
   write(file,updated);
 }
 console.log('Applied STRADA v1.8.0 Rush Hour Survival and Private Drive upgrades with denser traffic, scoring, medals, local records and rewards.');
+
+
+/* STRADA RIVALS — ONLINE DRIVER, GLOBAL BOARDS AND SUBMISSION HOOKS */
+{
+  const onlineSource=fs.readFileSync(new URL('./online-records.js',import.meta.url),'utf8');
+  write(path.join(root,'src/online-records.js'),onlineSource);
+}
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not patch online records in main.js: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  if(!updated.includes("import {OnlineRecords} from './online-records.js'")){
+    const needle="import {RushMode} from './rush-mode.js'\\n";
+    replace(needle,needle+"import {OnlineRecords} from './online-records.js'\\n",'OnlineRecords import');
+  }
+  if(!updated.includes('this.online=new OnlineRecords(this)')){
+    const needle='    this.menu=new Menu(this)\\n';
+    replace(needle,needle+'    this.online=new OnlineRecords(this)\\n','OnlineRecords controller');
+  }
+  if(!updated.includes("this.online?.submitTrial(s.timing)")){
+    const needle='    this.career?.event(type,data)\\n    this.audio.cue(type,data)\\n';
+    replace(needle,
+      '    this.career?.event(type,data)\\n    if(type===\'finish\'&&!s.pair&&!s.competing&&s.racing&&s.valid)this.online?.submitTrial(s.timing)\\n    this.audio.cue(type,data)\\n',
+      'full-route time-trial submission');
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not patch online leaderboard menu: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  if(!updated.includes("online:'Global leaderboards'")){
+    replace("rushFinish:'Rush Hour Results',career:'Career'",
+      "rushFinish:'Rush Hour Results',online:'Global leaderboards',career:'Career'",
+      'online page title');
+  }
+  if(!updated.includes("row('online','Global leaderboards'")){
+    replace("row('rush','Rush Hour Challenge','flag',this.app.rush?.active?'ACTIVE':'24 KM')",
+      "row('rush','Rush Hour Challenge','flag',this.app.rush?.active?'ACTIVE':'24 KM')+row('online','Global leaderboards','trophy','LIVE')",
+      'pause menu entry');
+  }
+  const page=[
+    "    if(this.page==='online'){",
+    "      const board=this.app.online?.view()||{mode:'trial',sector:0,entries:[],mine:null,total:0,name:'Driver',loading:false,error:'Online service unavailable.'}",
+    "      const fmt=value=>{const n=Math.max(0,Number(value)||0);const m=Math.floor(n/60);return m+':'+(n-m*60).toFixed(2).padStart(5,'0')}",
+    "      const active=mode=>board.mode===mode?'SELECTED':''",
+    "      const entries=(board.entries||[]).map(entry=>[String(entry.rank)+'. '+entry.name,board.mode==='rush'?Math.floor(entry.score).toLocaleString()+' PTS':fmt(entry.time)])",
+    "      const mine=board.mine?'YOUR POSITION  /  #'+board.mine.rank+' · '+(board.mode==='rush'?Math.floor(board.mine.score).toLocaleString()+' PTS':fmt(board.mine.time)):'Your driver has no record on this board yet.'",
+    "      const sector=sections[board.sector]?.name||'Sector '+(board.sector+1)",
+    "      body='<div class=stack><div class=kicker>STRADA RIVALS &nbsp; / &nbsp; '+worldName.toUpperCase()+'</div><div class=subhead>Global leaderboards</div><div class=detail>Compete with drivers on the same world. Better results replace your previous personal best. Your driver ID is anonymous and stays on this device.</div>'+",
+    "        '<label class=driveNote for=strada-online-name>DRIVER NAME</label><input id=strada-online-name maxlength=16 autocomplete=nickname value=\"'+board.name+'\">'+",
+    "        row('online-mode-trial','Full-route time trial','timer',active('trial'))+row('online-mode-sprint','Sector sprint','flag',active('sprint'))+row('online-mode-rush','Rush Hour Survival','flag',active('rush'))+",
+    "        (board.mode==='sprint'?row('online-sector-prev','Previous sector','left',sector)+row('online-sector-next','Next sector','right',sector):'')+",
+    "        stats([['World',worldName],['Board',board.mode==='trial'?'Full-route time trial':board.mode==='sprint'?'Sector sprint · '+sector:'Rush Hour Survival'],['Drivers ranked',board.total||0],['My best',mine]])+",
+    "        (board.loading?'<div class=detail>Loading global records…</div>':board.error?'<div class=detail>'+board.error+'</div>':entries.length?stats(entries):'<div class=detail>No records yet. Set the first benchmark!</div>')+",
+    "        row('online-refresh','Refresh rankings','refresh')+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join('\\n')+'\\n';
+  if(!updated.includes("if(this.page==='online'){"))replace("    if(this.page==='worlds'){",page+"    if(this.page==='worlds'){",'online leaderboard page');
+  const actions=[
+    "    if(name==='online'){this.go('online');app.online.refresh();return}",
+    "    if(name==='online-refresh'){app.online.refresh();return}",
+    "    if(name.startsWith('online-mode-')){app.online.selectMode(name.slice(12));return}",
+    "    if(name==='online-sector-prev'){app.online.selectSector(-1);return}",
+    "    if(name==='online-sector-next'){app.online.selectSector(1);return}"
+  ].join('\\n')+'\\n';
+  if(!updated.includes("if(name==='online'){this.go('online');app.online.refresh();return}")){
+    replace("    const event=s.racing||s.competing\\n",
+      "    const event=s.racing||s.competing\\n"+actions,
+      'online leaderboard actions');
+  }
+  write(file,updated);
+}
+console.log('Applied STRADA Rivals v1.9.0: global leaderboards for time trials, sector sprints and Rush Hour.');
 
 /* PRIVATE DRIVE BACKEND WIRING */
 {
