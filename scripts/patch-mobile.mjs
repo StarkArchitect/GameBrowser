@@ -1056,7 +1056,7 @@ console.log('Connected the original Private Drive client to the optional hosted 
     "      footer=backHint",
     "    }"
   ].join('\\n')+'\\n';
-  if(!updated.includes(\"if(this.page==='controller'){\")){
+  if(!updated.includes("if(this.page==='controller'){")){
     replace("    if(this.page==='photo'){\n",controllerPage+"    if(this.page==='photo'){\n",'controller diagnostics page');
   }
   const actions=[
