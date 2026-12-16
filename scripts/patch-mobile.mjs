@@ -93,7 +93,7 @@ if (touchDevice) {
     if (document.getElementById('strada-build-tag') || !document.body) return;
     const tag = document.createElement('div');
     tag.id = 'strada-build-tag';
-    tag.textContent = 'STRADA · v1.9.0';
+    tag.textContent = 'STRADA · v1.10.0';
     document.body.append(tag);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addBuildTag, { once: true });
@@ -681,7 +681,7 @@ export function setWorld(id){
 {
   // Keep the user's requested compact corner build label, with the new version.
   const {file,content}=read('src/mobile-enhancements.js');
-  write(file,content.replace('STRADA · v1.8.0','STRADA · v1.9.0'));
+  write(file,content.replace('STRADA · v1.8.0','STRADA · v1.10.0'));
 }
 {
   const rushSource=fs.readFileSync(new URL('./rush-mode.js',import.meta.url),'utf8');
@@ -806,7 +806,7 @@ export function setWorld(id){
   if(!updated.includes("if(name==='rushNow'||name==='rushRetry')"))replace(actionNeedle,actionBlock+actionNeedle,'Rush actions');
   write(file,updated);
 }
-console.log('Applied STRADA v1.9.0 Rush Hour Survival, Private Drive and Rivals upgrades with denser traffic, scoring, medals, local records and rewards.');
+console.log('Applied STRADA v1.10.0 Rush Hour Survival, Private Drive and Rivals upgrades with denser traffic, scoring, medals, local records and rewards.');
 
 
 /* STRADA RIVALS — ONLINE DRIVER, GLOBAL BOARDS AND SUBMISSION HOOKS */
@@ -864,6 +864,8 @@ console.log('Applied STRADA v1.9.0 Rush Hour Survival, Private Drive and Rivals 
     "      const sector=sections[board.sector]?.name||'Sector '+(board.sector+1)",
     "      body='<div class=stack><div class=kicker>STRADA RIVALS &nbsp; / &nbsp; '+worldName.toUpperCase()+'</div><div class=subhead>Global leaderboards</div><div class=detail>Compete with drivers on the same world. Better results replace your previous personal best. Your driver ID is anonymous and stays on this device.</div>'+",
     "        '<label class=driveNote for=strada-online-name>DRIVER NAME</label><input id=strada-online-name maxlength=16 autocomplete=nickname value=\"'+board.name+'\">'+",
+    "        row('online-save-name',board.savingName?'Saving…':board.profileSaved?'Update & reserve name':'Save & reserve name','save')+",
+    "        (board.profileError?'<div class=detail>'+board.profileError+'</div>':board.profileSaved?'<div class=detail>CALLSIGN RESERVED · Unique across all STRADA Rivals boards. Names are case-insensitive.</div>':'<div class=detail>NOT RESERVED · Save your callsign before submitting global records. Each name can belong to only one driver.</div>')+",
     "        row('online-mode-trial','Full-route time trial','timer',active('trial'))+row('online-mode-sprint','Sector sprint','flag',active('sprint'))+row('online-mode-rush','Rush Hour Survival','flag',active('rush'))+",
     "        (board.mode==='sprint'?row('online-sector-prev','Previous sector','left',sector)+row('online-sector-next','Next sector','right',sector):'')+",
     "        stats([['World',worldName],['Board',board.mode==='trial'?'Full-route time trial':board.mode==='sprint'?'Sector sprint · '+sector:'Rush Hour Survival'],['Drivers ranked',board.total||0],['My best',mine]])+",
@@ -876,6 +878,7 @@ console.log('Applied STRADA v1.9.0 Rush Hour Survival, Private Drive and Rivals 
   const actions=[
     "    if(name==='online'){this.go('online');app.online.refresh();return}",
     "    if(name==='online-refresh'){app.online.refresh();return}",
+    "    if(name==='online-save-name'){await app.online.reserveName();return}",
     "    if(name.startsWith('online-mode-')){app.online.selectMode(name.slice(12));return}",
     "    if(name==='online-sector-prev'){app.online.selectSector(-1);return}",
     "    if(name==='online-sector-next'){app.online.selectSector(1);return}"
@@ -887,7 +890,7 @@ console.log('Applied STRADA v1.9.0 Rush Hour Survival, Private Drive and Rivals 
   }
   write(file,updated);
 }
-console.log('Applied STRADA Rivals v1.9.0: global leaderboards for time trials, sector sprints and Rush Hour.');
+console.log('Applied STRADA Rivals v1.10.0: global leaderboards for time trials, sector sprints and Rush Hour.');
 
 /* PRIVATE DRIVE BACKEND WIRING */
 {
