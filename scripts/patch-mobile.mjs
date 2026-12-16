@@ -677,4 +677,135 @@ export function setWorld(id){
   write(file,updated);
 }
 
+/* RUSH HOUR SURVIVAL INTEGRATION */
+{
+  // Keep the user's requested compact corner build label, with the new version.
+  const {file,content}=read('src/mobile-enhancements.js');
+  write(file,content.replace('STRADA · v1.6.0','STRADA · v1.7.0'));
+}
+{
+  const rushSource=fs.readFileSync(new URL('./rush-mode.js',import.meta.url),'utf8');
+  write(path.join(root,'src/rush-mode.js'),rushSource);
+}
+{
+  const {file,content}=read('src/drive.js');
+  let updated=content;
+  if(!updated.includes('const rushMode=!!this.rushMode')){
+    const needle="    const d=mode==='race'?0:clamp(distance,0,LENGTH)\n";
+    if(!updated.includes(needle))throw new Error('Could not preserve Rush mode through drive reset.');
+    updated=updated.replace(needle,needle+"    const rushMode=!!this.rushMode\n");
+  }
+  if(!updated.includes('mode,d,rushMode,l:1.38')){
+    if(!updated.includes('Object.assign(this,{mode,d,l:1.38'))throw new Error('Could not add Rush mode reset state.');
+    updated=updated.replace('Object.assign(this,{mode,d,l:1.38','Object.assign(this,{mode,d,rushMode,l:1.38');
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const old="function spacing(rng,dir){return dir===1?334+rng()*235:460+rng()*313}";
+  const fresh="function spacing(rng,dir,rush=false){const gap=dir===1?334+rng()*235:460+rng()*313;return gap*(rush?0.82:1)}";
+  if(!updated.includes('function spacing(rng,dir,rush=false)')){
+    if(!updated.includes(old))throw new Error('Could not tune traffic spacing for Rush mode.');
+    updated=updated.replace(old,fresh);
+  }
+  updated=updated.replaceAll('spacing(rng,dir)', 'spacing(rng,dir,s.rushMode)');
+  updated=updated.replaceAll('spacing(rng,1)', 'spacing(rng,1,s.rushMode)');
+  updated=updated.replaceAll('spacing(rng,-1)', 'spacing(rng,-1,s.rushMode)');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  if(!updated.includes("import {RushMode} from './rush-mode.js'")){
+    const needle="import {Drive,TICK} from './drive.js'\n";
+    if(!updated.includes(needle))throw new Error('Could not import Rush mode controller.');
+    updated=updated.replace(needle,needle+"import {RushMode} from './rush-mode.js'\n");
+  }
+  if(!updated.includes('this.rush=new RushMode(this)')){
+    const needle='    this.menu=new Menu(this)\n';
+    if(!updated.includes(needle))throw new Error('Could not attach Rush mode controller.');
+    updated=updated.replace(needle,needle+'    this.rush=new RushMode(this)\n');
+  }
+  if(!updated.includes('const rushFinished=this.rush?.event(type,data)||false')){
+    const needle='    this.career?.event(type,data)\n    this.audio.cue(type,data)\n';
+    if(!updated.includes(needle))throw new Error('Could not connect Rush scoring to game events.');
+    updated=updated.replace(needle,'    const rushFinished=this.rush?.event(type,data)||false\n'+needle);
+  }
+  if(!updated.includes("this.menu.show(rushFinished?'rushFinish':'finish')")){
+    if(!updated.includes("      this.menu.show('finish')"))throw new Error('Could not route Rush finish results.');
+    updated=updated.replace("      this.menu.show('finish')","      this.menu.show(rushFinished?'rushFinish':'finish')");
+  }
+  if(!updated.includes('this.rush?.beforeRestart()')){
+    const needle='    this.career?.onRestart()\n';
+    if(!updated.includes(needle))throw new Error('Could not cancel Rush cleanly on a manual restart.');
+    updated=updated.replace(needle,needle+'    this.rush?.beforeRestart()\n');
+  }
+  if(!updated.includes('this.rush?.update(s,now)')){
+    const needle='    const s=this.state,g=this.game\n';
+    if(!updated.includes(needle))throw new Error('Could not update the compact Rush HUD.');
+    updated=updated.replace(needle,needle+'    this.rush?.update(s,now)\n');
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/career.js');
+  let updated=content;
+  if(!updated.includes('this.app.rush?.active')){
+    const needle="    if(this.active)return {ok:false,reason:'Finish or abandon your active career mission first.'};\n";
+    if(!updated.includes(needle))throw new Error('Could not protect Rush mode from mid-run tuning changes.');
+    updated=updated.replace(needle,"    if(this.active||this.app.rush?.active)return {ok:false,reason:'Finish the active event before changing upgrades.'};\n");
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not patch Rush menu: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  if(!updated.includes("rush:'Rush Hour Challenge'")){
+    replace("worlds:'Worlds & routes',career:'Career'",
+      "worlds:'Worlds & routes',rush:'Rush Hour Challenge',rushFinish:'Rush Hour Results',career:'Career'",
+      'page titles');
+  }
+  if(!updated.includes("row('rush','Rush Hour Challenge'")){
+    replace("+row('worlds','Worlds & routes','globe')+challenge+times+row('career','Career & rewards','trophy')",
+      "+row('worlds','Worlds & routes','globe')+row('rush','Rush Hour Challenge','flag',this.app.rush?.active?'ACTIVE':'24 KM')+challenge+times+row('career','Career & rewards','trophy')",
+      'pause menu entry');
+  }
+  const rushPages=[
+    "    if(this.page==='rush'){",
+    "      const rush=this.app.rush",
+    "      const record=rush?.summary()||{}",
+    "      const current=rush?.current()||{}",
+    "      const fmt=value=>{const n=Math.max(0,Number(value)||0);return Math.floor(n/60)+':'+(n%60).toFixed(1).padStart(4,'0')}",
+    "      body='<div class=stack><div class=kicker>24 KM &nbsp; / &nbsp; '+worldName.toUpperCase()+'</div><div class=subhead>Rush Hour Survival</div><div class=detail>Take on heavier two-way traffic across the full route. Clean overtakes build a multiplier, close passes earn bonus points, and collisions break your streak and cost points. Finish the 24 km run to earn a medal. Records are saved separately for each world.</div>'+",
+    "        stats([['Traffic density','+22%'],['Personal best',Math.floor(record.bestScore||0).toLocaleString()+' PTS'],['Best time',record.bestTime?fmt(record.bestTime):'—'],['Best medal',['—','Bronze','Silver','Gold'][record.medal||0]],['Best combo','x'+(record.bestCombo||1)],['Completed runs',record.runs||0]])+",
+    "        (rush?.active?stats([['Current score',Math.floor(current.score||0).toLocaleString()+' PTS'],['Clean passes',current.passes||0],['Near misses',current.nearMisses||0],['Current combo','x'+(current.combo||1)]])+row('rushEnd','End current challenge','back'):row('rushNow','Start Rush Hour','flag'))+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }",
+    "    if(this.page==='rushFinish'){",
+    "      const result=this.app.rush?.result||{score:0,time:0,medalName:'NO MEDAL',passes:0,nearMisses:0,collisions:0,recoveries:0,bestCombo:1,reward:0,xp:0,timeBonus:0}",
+    "      const fmt=value=>{const n=Math.max(0,Number(value)||0);return Math.floor(n/60)+':'+(n%60).toFixed(1).padStart(4,'0')}",
+    "      body='<div class=stack><div class=kicker>RUSH HOUR &nbsp; / &nbsp; '+result.medalName+'</div><div class=subhead>'+result.score.toLocaleString()+' POINTS</div><div class=detail>'+(result.medalName==='GOLD'?'Outstanding run. You mastered the traffic.':result.medalName==='SILVER'?'Strong run. Push the combo higher for gold.':result.medalName==='BRONZE'?'You survived the full route. Try for a higher medal.':'You finished, but need more clean passes for a medal.')+'</div>'+",
+    "        stats([['Medal',result.medalName],['Finish time',fmt(result.time)],['Time bonus','+'+result.timeBonus],['Clean passes',result.passes],['Close passes',result.nearMisses],['Collisions',result.collisions],['Repairs',result.recoveries],['Best combo','x'+result.bestCombo],['Career reward','+'+result.reward+' CR'],['XP earned','+'+result.xp+' XP']])+",
+    "        row('rushRetry','Run it back','refresh')+row('rushExit','Return to free drive','road')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join('\n')+'\n';
+  if(!updated.includes("if(this.page==='rush'){"))replace("    if(this.page==='worlds'){",rushPages+"    if(this.page==='worlds'){",'Rush pages');
+  const actionNeedle="    if(name==='raceNow'){app.restart(0,'race');return}\n";
+  const actionBlock=[
+    "    if(name==='rushNow'||name==='rushRetry'){app.rush.start();return}",
+    "    if(name==='rushEnd'){app.rush.abort();return}",
+    "    if(name==='rushExit'){app.rush.exitToFreeDrive();return}"
+  ].join('\n')+'\n';
+  if(!updated.includes("if(name==='rushNow'||name==='rushRetry')"))replace(actionNeedle,actionBlock+actionNeedle,'Rush actions');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.7.0 Rush Hour Survival mode with denser traffic, scoring, medals, local records and rewards.');
+
 console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sprints, custom races and route worlds.');
