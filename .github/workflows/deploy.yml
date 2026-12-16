@@ -39,6 +39,8 @@ jobs:
       - name: Build static game
         run: npm run build
         working-directory: upstream
+        env:
+          VITE_STRADA_API_URL: ${{ vars.STRADA_API_URL }}
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
