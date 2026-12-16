@@ -1037,7 +1037,7 @@ console.log('Connected the original Private Drive client to the optional hosted 
     if(!updated.includes(needle))throw new Error('Could not add controller setup menu: '+label);
     updated=updated.replace(needle,replacement);
   };
-  replace("race:'Road race',","race:'Road race',controller:'Controller setup',",'controller page title');
+  replace("race:'Race creator',","race:'Race creator',controller:'Controller setup',",'controller page title');
   replace("row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('restart','Restart','restart')",
     "row('photo','Photo mode','photo')+row('settings','Settings','tune')+row('controls','Controls','controls')+row('controller','Controller setup','gamepad')+row('restart','Restart','restart')",'pause menu');
   const controllerPage=[
