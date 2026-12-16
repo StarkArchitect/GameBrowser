@@ -1,0 +1,24 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "strada-private-drive",
+  "main": "src/index.js",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "observability": { "enabled": true },
+  "vars": {
+    "ALLOWED_ORIGINS": "https://starkarchitect.github.io"
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "DRIVE_ROOMS", "class_name": "DriveRoom" },
+      { "name": "CREATE_LIMITER", "class_name": "CreateLimiter" }
+    ]
+  },
+  "migrations": [
+    {
+      "tag": "v1",
+      "new_sqlite_classes": ["DriveRoom", "CreateLimiter"]
+    }
+  ],
+  "limits": { "cpu_ms": 10 }
+}
