@@ -13,6 +13,11 @@ const validSeat = (value) => value === 0 || value === 1;
 const validPin = (value) => typeof value === "string" && /^\d{4}$/.test(value);
 const clampInt = (value, min, max, fallback) =>
   Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+const normalizeCallsign = (value) => typeof value === 'string'
+  ? value.normalize('NFKC').trim().replace(/\s+/g, ' ')
+  : '';
+const validCallsign = (value) => /^[A-Za-z0-9][A-Za-z0-9 _.-]{1,15}$/.test(value);
+const validCredential = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
 
 function setupFrom(value) {
   if (!value || typeof value !== "object") return null;
@@ -315,9 +320,74 @@ export class OnlineLeaderboard {
           CREATE INDEX IF NOT EXISTS global_records_rank
           ON global_records (mode, world, sector, score DESC, time ASC)
         `);
+        this.state.storage.sql.exec(`
+          CREATE TABLE IF NOT EXISTS driver_profiles (
+            player_id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            name_key TEXT NOT NULL UNIQUE,
+            credential_hash TEXT,
+            created_at INTEGER NOT NULL,
+            updated_at INTEGER NOT NULL
+          )
+        `);
+        this.state.storage.sql.exec(`
+          CREATE TABLE IF NOT EXISTS leaderboard_meta (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+          )
+        `);
+        this.migrateLegacyProfiles();
       });
     }
     await this.ready;
+  }
+
+  migrateLegacyProfiles() {
+    const migration = this.state.storage.sql.exec(
+      'SELECT value FROM leaderboard_meta WHERE key = ?', 'unique_callsigns_v1'
+    ).toArray()[0];
+    if (migration) return;
+    const players = this.state.storage.sql.exec(`
+      SELECT p.player_id,
+        (SELECT name FROM global_records r WHERE r.player_id = p.player_id ORDER BY updated_at DESC LIMIT 1) AS name,
+        (SELECT MIN(updated_at) FROM global_records r WHERE r.player_id = p.player_id) AS first_seen
+      FROM (SELECT DISTINCT player_id FROM global_records) p
+      ORDER BY first_seen ASC, p.player_id ASC
+    `).toArray();
+    const used = new Set(this.state.storage.sql.exec('SELECT name_key FROM driver_profiles').toArray().map(row => row.name_key));
+    const now = Date.now();
+    for (const player of players) {
+      const existing = this.state.storage.sql.exec(
+        'SELECT name, name_key FROM driver_profiles WHERE player_id = ? LIMIT 1', player.player_id
+      ).toArray()[0];
+      if (existing) {
+        used.add(existing.name_key);
+        this.state.storage.sql.exec('UPDATE global_records SET name = ? WHERE player_id = ?', existing.name, player.player_id);
+        continue;
+      }
+      const original = normalizeCallsign(player.name);
+      let name = validCallsign(original) && !used.has(original.toLowerCase()) ? original : '';
+      if (!name) {
+        const id = String(player.player_id).replace(/-/g, '').toUpperCase();
+        let attempt = 0;
+        do {
+          const suffix = attempt === 0 ? id.slice(0, 9) : `${id.slice(0, Math.max(1, 9 - String(attempt).length))}${attempt}`;
+          name = `Driver-${suffix}`.slice(0, 16);
+          attempt++;
+        } while (used.has(name.toLowerCase()) && attempt < 1000);
+      }
+      const key = name.toLowerCase();
+      used.add(key);
+      this.state.storage.sql.exec(
+        'INSERT OR IGNORE INTO driver_profiles (player_id, name, name_key, credential_hash, created_at, updated_at) VALUES (?, ?, ?, NULL, ?, ?)',
+        player.player_id, name, key, now, now
+      );
+      this.state.storage.sql.exec('UPDATE global_records SET name = ? WHERE player_id = ?', name, player.player_id);
+    }
+    this.state.storage.sql.exec(
+      'INSERT OR REPLACE INTO leaderboard_meta (key, value) VALUES (?, ?)',
+      'unique_callsigns_v1', String(now)
+    );
   }
 
   fetch(request) {
@@ -374,8 +444,12 @@ export class OnlineLeaderboard {
         mine = { ...own, rank: Number(count) + 1 };
       }
     }
+    const profile = /^[a-f0-9-]{36}$/.test(playerId) ? this.state.storage.sql.exec(
+      'SELECT name, credential_hash FROM driver_profiles WHERE player_id = ? LIMIT 1', playerId
+    ).toArray()[0] || null : null;
     return json({
       ok: true, mode, world, sector,
+      profile: profile ? { name: profile.name, reserved: !!profile.credential_hash } : null,
       entries: rows.map((row, index) => ({
         rank: index + 1, name: row.name, score: row.score,
         time: row.time, updatedAt: row.updated_at,
@@ -395,18 +469,23 @@ export class OnlineLeaderboard {
     let body;
     try { body = await request.json(); } catch { return json({ error: "request" }, 400); }
     const params = this.boardParams(new URL(request.url), body);
+    if (body?.action === "profile") return this.saveProfile(body);
     const playerId = String(body?.playerId || "");
-    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    const credential = body?.credential;
     const score = body?.score;
     const time = body?.time;
-    if (!params || !/^[a-f0-9-]{36}$/.test(playerId) ||
-        !/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,15}$/.test(name) ||
+    if (!params || !/^[a-f0-9-]{36}$/.test(playerId) || !validCredential(credential) ||
         !Number.isInteger(score) || score < 0 || score > 1000000 ||
         typeof time !== "number" || !Number.isFinite(time) || time < 10 || time > 7200) {
       return json({ error: "record" }, 400);
     }
     if (params.mode === "rush" && (score < 1 || time < 60)) return json({ error: "record" }, 400);
     if (params.mode !== "rush" && score !== 0) return json({ error: "record" }, 400);
+    const profile = this.state.storage.sql.exec(
+      "SELECT name, credential_hash FROM driver_profiles WHERE player_id = ? LIMIT 1", playerId
+    ).toArray()[0];
+    if (!profile || profile.credential_hash !== await digest(credential)) return json({ error: "profile" }, 403);
+    const name = profile.name;
     const { mode, world, sector } = params;
     const existing = this.state.storage.sql.exec(
       "SELECT score, time FROM global_records WHERE mode = ? AND world = ? AND sector = ? AND player_id = ? LIMIT 1",
@@ -425,5 +504,49 @@ export class OnlineLeaderboard {
       mode, world, sector, playerId, name, score, time, now
     );
     return json({ ok: true, accepted: true, mode, world, sector });
+  }
+
+  async saveProfile(body) {
+    const playerId = String(body?.playerId || '');
+    const credential = body?.credential;
+    const name = normalizeCallsign(body?.name);
+    if (!/^[a-f0-9-]{36}$/.test(playerId) || !validCredential(credential) || !validCallsign(name)) {
+      return json({ error: 'profile' }, 400);
+    }
+    const credentialHash = await digest(credential);
+    const existing = this.state.storage.sql.exec(
+      'SELECT name, name_key, credential_hash FROM driver_profiles WHERE player_id = ? LIMIT 1', playerId
+    ).toArray()[0] || null;
+    if (existing?.credential_hash && existing.credential_hash !== credentialHash) {
+      return json({ error: 'profile' }, 403);
+    }
+    const nameKey = name.toLowerCase();
+    const owner = this.state.storage.sql.exec(
+      'SELECT player_id FROM driver_profiles WHERE name_key = ? LIMIT 1', nameKey
+    ).toArray()[0];
+    if (owner && owner.player_id !== playerId) {
+      return json({ error: 'name_taken', suggestedName: existing?.name || null }, 409);
+    }
+    const now = Date.now();
+    try {
+      if (existing) {
+        this.state.storage.sql.exec(
+          'UPDATE driver_profiles SET name = ?, name_key = ?, credential_hash = COALESCE(credential_hash, ?), updated_at = ? WHERE player_id = ?',
+          name, nameKey, credentialHash, now, playerId
+        );
+      } else {
+        this.state.storage.sql.exec(
+          'INSERT INTO driver_profiles (player_id, name, name_key, credential_hash, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)',
+          playerId, name, nameKey, credentialHash, now, now
+        );
+      }
+    } catch (error) {
+      if (String(error?.message || error).toLowerCase().includes('unique')) {
+        return json({ error: 'name_taken', suggestedName: existing?.name || null }, 409);
+      }
+      throw error;
+    }
+    this.state.storage.sql.exec('UPDATE global_records SET name = ? WHERE player_id = ?', name, playerId);
+    return json({ ok: true, profile: { name, reserved: true } });
   }
 }
