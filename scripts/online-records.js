@@ -37,6 +37,8 @@ export class OnlineRecords {
     this.savingName=false;
     this.profileError='';
     this.deviceCount=0;
+    this.devices=[];
+    this.devicesLoading=false;
     this.linkCode='';
     this.linkExpiresAt=0;
     this.linkDraft='';
@@ -62,6 +64,7 @@ export class OnlineRecords {
     try{raw=JSON.parse(localStorage.getItem(profileKey)||'{}')}catch{}
     return {
       id:/^[a-f0-9-]{36}$/.test(raw.id||'')?raw.id:makeId(),
+      deviceId:/^[a-f0-9-]{36}$/.test(raw.deviceId||'')?raw.deviceId:makeId(),
       credential:validCredential(raw.credential)?raw.credential:makeCredential(),
       name:cleanName(raw.name)||('Driver-'+Math.random().toString(36).slice(2,6).toUpperCase())
     };
@@ -93,7 +96,7 @@ export class OnlineRecords {
       const response=await fetch(this.endpoint,{
         method:'POST',credentials:'omit',cache:'no-store',
         headers:{'content-type':'application/json'},
-        body:JSON.stringify({action:'profile',playerId:this.profile.id,credential:this.profile.credential,name})
+        body:JSON.stringify({action:'profile',playerId:this.profile.id,deviceId:this.profile.deviceId,credential:this.profile.credential,name})
       });
       const data=await response.json();
       if(!response.ok||!data.ok){
@@ -129,7 +132,7 @@ export class OnlineRecords {
     this.profileError='';
     this.render();
     try{
-      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'create_link',playerId:this.profile.id,credential:this.profile.credential})});
+      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'create_link',playerId:this.profile.id,deviceId:this.profile.deviceId,credential:this.profile.credential})});
       const data=await response.json();
       if(!response.ok||!data.ok){
         if(data.error==='device_limit')throw new Error('device_limit');
@@ -160,15 +163,16 @@ export class OnlineRecords {
     const credential=makeCredential();
     let linked=false;
     try{
-      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'link_device',code,credential})});
+      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'link_device',code,credential,deviceId:this.profile.deviceId,currentPlayerId:this.profile.id})});
       const data=await response.json();
       if(!response.ok||!data.ok){
         if(data.error==='link_expired')throw new Error('link_expired');
         if(data.error==='device_limit')throw new Error('device_limit');
         if(data.error==='link_code')throw new Error('link_code');
+        if(data.error==='same_device')throw new Error('same_device');
         throw new Error(data.error||'network');
       }
-      this.profile={id:String(data.profile.playerId),credential,name:cleanName(data.profile.name)||'Driver'};
+      this.profile={id:String(data.profile.playerId),deviceId:this.profile.deviceId,credential,name:cleanName(data.profile.name)||'Driver'};
       this.nameDraft=this.profile.name;
       this.nameDirty=false;
       this.profileSaved=true;
@@ -181,11 +185,47 @@ export class OnlineRecords {
       this.app.hud.toast('DRIVER PASSPORT LINKED · '+this.profile.name,3);
       linked=true;
     }catch(error){
-      this.profileError=error.message==='link_expired'?'This device-link code has expired. Generate a new one on your linked device.':error.message==='device_limit'?'This driver profile already has the maximum of five linked devices.':error.message==='link_code'?'That code is invalid or has already been used.':'Could not link this device. Check your connection and try again.';
+      this.profileError=error.message==='same_device'?'This device is already linked. Use the code on a different device; the code is still valid.':error.message==='link_expired'?'This device-link code has expired. Generate a new one on your linked device.':error.message==='device_limit'?'This driver profile already has the maximum of five linked devices.':error.message==='link_code'?'That code is invalid or has already been used.':'Could not link this device. Check your connection and try again.';
       this.app.hud.toast(this.profileError,3.2);
     }finally{this.linkingDevice=false;this.render()}
     if(linked)await this.refresh();
     return linked;
+  }
+  async refreshDevices(){
+    if(!this.profileSaved||!this.endpoint){this.devices=[];return}
+    this.devicesLoading=true;
+    try{
+      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'devices',playerId:this.profile.id,deviceId:this.profile.deviceId,credential:this.profile.credential})});
+      const data=await response.json();
+      if(!response.ok||!data.ok)throw new Error(data.error||'devices');
+      this.devices=Array.isArray(data.devices)?data.devices:[];
+      this.deviceCount=Number(data.deviceCount)||this.devices.length;
+    }catch{this.devices=[]}
+    finally{this.devicesLoading=false}
+  }
+  async removeDevice(deviceId){
+    if(!/^[a-f0-9-]{36}$/.test(deviceId)||deviceId===this.profile.deviceId)return false;
+    const device=this.devices.find(item=>item.deviceId===deviceId);
+    if(!device)return false;
+    if(!confirm('Remove linked device '+device.label+'? It will no longer be able to submit scores or use this Driver Passport.'))return false;
+    this.profileError='Removing linked device…';
+    this.render();
+    let removed=false;
+    try{
+      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'remove_device',playerId:this.profile.id,deviceId:this.profile.deviceId,credential:this.profile.credential,targetDeviceId:deviceId})});
+      const data=await response.json();
+      if(!response.ok||!data.ok)throw new Error(data.error||'remove');
+      this.deviceCount=Number(data.deviceCount)||Math.max(1,this.deviceCount-1);
+      this.profileError='';
+      this.app.hud.toast('LINKED DEVICE REMOVED',2.5);
+      removed=true;
+    }catch{
+      this.profileError='Could not remove that device. Refresh and try again.';
+      this.app.hud.toast(this.profileError,3);
+    }
+    if(removed)await this.refreshDevices();
+    this.render();
+    return removed;
   }
   selectMode(mode){
     if(!modes.includes(mode))return;
@@ -231,7 +271,8 @@ export class OnlineRecords {
           this.nameDraft=this.profile.name;
           this.saveProfile();
         }
-      }else this.profileSaved=false;
+      }else{this.profileSaved=false;this.devices=[]}
+      if(this.profileSaved)await this.refreshDevices();
     }catch{
       this.error='Could not load global records. Check your connection and try again.';
     }finally{
@@ -294,7 +335,7 @@ export class OnlineRecords {
       mode:this.mode,sector:this.sector,loading:this.loading,
       entries:this.entries,mine:this.mine,total:this.total,error:this.error,
       name:this.nameDraft,profileSaved:this.profileSaved,savingName:this.savingName,
-      profileError:this.profileError,deviceCount:this.deviceCount,
+      profileError:this.profileError,deviceCount:this.deviceCount,devices:this.devices,devicesLoading:this.devicesLoading,
       linkCode:this.linkCode,linkExpiresAt:this.linkExpiresAt,linkDraft:this.linkDraft,
       linkBusy:this.linkBusy,linkingDevice:this.linkingDevice,world:worldId
     };

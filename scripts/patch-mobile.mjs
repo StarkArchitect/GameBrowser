@@ -93,7 +93,7 @@ if (touchDevice) {
     if (document.getElementById('strada-build-tag') || !document.body) return;
     const tag = document.createElement('div');
     tag.id = 'strada-build-tag';
-    tag.textContent = 'STRADA · v1.11.0';
+    tag.textContent = 'STRADA · v1.12.0';
     document.body.append(tag);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addBuildTag, { once: true });
@@ -681,7 +681,7 @@ export function setWorld(id){
 {
   // Keep the user's requested compact corner build label, with the new version.
   const {file,content}=read('src/mobile-enhancements.js');
-  write(file,content.replace('STRADA · v1.8.0','STRADA · v1.11.0'));
+  write(file,content.replace('STRADA · v1.8.0','STRADA · v1.12.0'));
 }
 {
   const rushSource=fs.readFileSync(new URL('./rush-mode.js',import.meta.url),'utf8');
@@ -806,7 +806,7 @@ export function setWorld(id){
   if(!updated.includes("if(name==='rushNow'||name==='rushRetry')"))replace(actionNeedle,actionBlock+actionNeedle,'Rush actions');
   write(file,updated);
 }
-console.log('Applied STRADA v1.11.0 Rush Hour Survival, Private Drive and Rivals upgrades with denser traffic, scoring, medals, local records and rewards.');
+console.log('Applied STRADA v1.12.0 Rush Hour Survival, Private Drive and Rivals upgrades with denser traffic, scoring, medals, local records and rewards.');
 
 
 /* STRADA RIVALS — ONLINE DRIVER, GLOBAL BOARDS AND SUBMISSION HOOKS */
@@ -871,6 +871,10 @@ console.log('Applied STRADA v1.11.0 Rush Hour Survival, Private Drive and Rivals
     "        (board.linkCode?'<label class=driveNote for=strada-link-result>ONE-TIME LINK CODE</label><input id=strada-link-result readonly value=\"'+board.linkCode+'\"><div class=detail>Use this code on another device within 15 minutes. It works once; this device stays linked.</div>':'')+",
     "        '<label class=driveNote for=strada-link-code>LINK AN EXISTING DRIVER</label><input id=strada-link-code maxlength=39 autocapitalize=characters autocomplete=off placeholder=\"XXXX-XXXX-…\" value=\"'+board.linkDraft+'\">'+",
     "        row('online-link-device',board.linkingDevice?'Linking…':'Link this device','link')+",
+    "        (board.profileSaved?'<div class=kicker>LINKED DEVICES &nbsp; / &nbsp; '+(board.deviceCount||1)+'/5</div>':'')+",
+    "        (board.devicesLoading?'<div class=detail>Loading linked devices…</div>':(board.devices||[]).length?stats(board.devices.map(device=>[device.isCurrent?'THIS DEVICE':'LINKED DEVICE',device.label+' · '+(device.isCurrent?'CURRENT':'LINKED')])):'')+",
+    "        (board.devices||[]).filter(device=>!device.isCurrent).map(device=>row('online-remove-device-'+device.deviceId,'Remove linked device','trash',device.deviceId.slice(-6))).join('')+",
+    "        ((board.devices||[]).some(device=>!device.isCurrent)?'<div class=detail>Removing a device revokes its access immediately. This current device is protected.</div>':'')+",
 
     "        row('online-mode-trial','Full-route time trial','timer',active('trial'))+row('online-mode-sprint','Sector sprint','flag',active('sprint'))+row('online-mode-rush','Rush Hour Survival','flag',active('rush'))+",
     "        (board.mode==='sprint'?row('online-sector-prev','Previous sector','left',sector)+row('online-sector-next','Next sector','right',sector):'')+",
@@ -887,6 +891,7 @@ console.log('Applied STRADA v1.11.0 Rush Hour Survival, Private Drive and Rivals
     "    if(name==='online-save-name'){await app.online.reserveName();return}",
     "    if(name==='online-create-link'){await app.online.createLinkCode();return}",
     "    if(name==='online-link-device'){await app.online.linkThisDevice();return}",
+    "    if(name.startsWith('online-remove-device-')){await app.online.removeDevice(name.slice('online-remove-device-'.length));return}",
     "    if(name.startsWith('online-mode-')){app.online.selectMode(name.slice(12));return}",
     "    if(name==='online-sector-prev'){app.online.selectSector(-1);return}",
     "    if(name==='online-sector-next'){app.online.selectSector(1);return}"
