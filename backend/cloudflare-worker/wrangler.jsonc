@@ -11,13 +11,18 @@
   "durable_objects": {
     "bindings": [
       { "name": "DRIVE_ROOMS", "class_name": "DriveRoom" },
-      { "name": "CREATE_LIMITER", "class_name": "CreateLimiter" }
+      { "name": "CREATE_LIMITER", "class_name": "CreateLimiter" },
+      { "name": "LEADERBOARD", "class_name": "OnlineLeaderboard" }
     ]
   },
   "migrations": [
     {
       "tag": "v1",
       "new_sqlite_classes": ["DriveRoom", "CreateLimiter"]
+    },
+    {
+      "tag": "v2",
+      "new_sqlite_classes": ["OnlineLeaderboard"]
     }
   ]
 }
