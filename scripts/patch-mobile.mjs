@@ -93,7 +93,7 @@ if (touchDevice) {
     if (document.getElementById('strada-build-tag') || !document.body) return;
     const tag = document.createElement('div');
     tag.id = 'strada-build-tag';
-    tag.textContent = 'STRADA · v1.6.0';
+    tag.textContent = 'STRADA · v1.8.0';
     document.body.append(tag);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addBuildTag, { once: true });
@@ -681,7 +681,7 @@ export function setWorld(id){
 {
   // Keep the user's requested compact corner build label, with the new version.
   const {file,content}=read('src/mobile-enhancements.js');
-  write(file,content.replace('STRADA · v1.6.0','STRADA · v1.7.0'));
+  write(file,content.replace('STRADA · v1.8.0','STRADA · v1.8.0'));
 }
 {
   const rushSource=fs.readFileSync(new URL('./rush-mode.js',import.meta.url),'utf8');
@@ -806,7 +806,7 @@ export function setWorld(id){
   if(!updated.includes("if(name==='rushNow'||name==='rushRetry')"))replace(actionNeedle,actionBlock+actionNeedle,'Rush actions');
   write(file,updated);
 }
-console.log('Applied STRADA v1.7.0 Rush Hour Survival mode with denser traffic, scoring, medals, local records and rewards.');
+console.log('Applied STRADA v1.8.0 Rush Hour Survival and Private Drive upgrades with denser traffic, scoring, medals, local records and rewards.');
 
 /* PRIVATE DRIVE BACKEND WIRING */
 {
