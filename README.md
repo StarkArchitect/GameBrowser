@@ -14,15 +14,18 @@ This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https:/
 - Adds four three-stage performance upgrades per car: engine power, tyre grip, weight reduction and gearbox/top-speed tuning. These modifiers affect the player's actual driving physics; AI opponents remain stock.
 - Adds six standalone 4 km sector sprints across the full route, each with bronze/silver/gold medal thresholds, local personal-best times and first-clear credit/XP rewards.
 - Adds selectable route worlds: the original Passo Sera, Black Pine Rally and Riviera Run. Each uses a different deterministic road layout, elevation profile, terrain noise and forest/village distribution while retaining the original driving physics and scenery pipeline.
-- Adds a small bottom-corner build label (`v1.7.0`) so installed builds can be identified during future updates.
+- Adds a small bottom-corner build label (`v1.9.0`) so installed builds can be identified during future updates.
 - Keeps vehicle tuning and career credits shared between worlds, while storing sector sprint bests and medals separately for each world.
 - Adds a custom road-race creator with 3-, 5- or 6-car grids, Club/Pro AI difficulty and selectable weather conditions.
 - Sector sprints use a dedicated mode and do not overwrite the full-route time-trial ghost or personal best.
 - Restricts tuning purchases during races and time trials, and prevents upgrades while a career mission is active.
 - Adds Rush Hour Survival: a full-route 24 km challenge with 22% denser two-way traffic, clean-overtake scoring, close-pass bonuses, combo multipliers, collision/recovery penalties, finish-time bonuses, medals, and per-world local records. Medal upgrades award career credits and XP.
+- Adds STRADA Rivals global leaderboards for full-route time trials, all six sector sprints, and Rush Hour Survival, separated by route world. Each device has an anonymous driver ID and editable 2–16 character callsign; only a player's improved best result replaces their previous entry.
+- Shows the top 25 drivers and each device's own global rank, with a manual refresh and no account sign-in.
 - Displays a compact Rush score/time/combo pill only while the challenge is active; it disappears during menus and normal free driving.
 - Restores the Private Drive host flow on first launch; players can create an invitation without a pre-issued host pass, or switch to joining with a code.
 - Adds a standalone Cloudflare Worker multiplayer API using one SQLite-backed Durable Object per room, preserving the original 12-character room code, 4-digit admission PIN, encrypted WebRTC signalling, and fallback state relay.
+- Adds a separate SQLite-backed global leaderboard Durable Object and `/api/leaderboard` endpoint; Private Drive room traffic remains on `/api/drive`.
 - Keeps the multiplayer service separate from GitHub Pages; the hosted Worker endpoint is injected at game build time through the `STRADA_API_URL` repository variable.
 - Applies per-IP invitation creation throttling, room-key authentication, short invite expiry, and room cleanup.
 - Builds the game as a static site for GitHub Pages.
@@ -55,6 +58,6 @@ GitHub Pages cannot run the original `/api/drive` endpoint. The multiplayer serv
 4. In **Settings → Secrets and variables → Actions → Variables**, add `STRADA_API_URL` with the full endpoint, for example `https://strada-private-drive.<your-account-subdomain>.workers.dev/api/drive`.
 5. Run **Build and deploy STRADA Mobile Edition** again so the endpoint is included in the game build.
 
-The API uses Cloudflare Workers Free and SQLite-backed Durable Objects; Cloudflare currently documents a free allowance of 100,000 Worker requests/day and 100 Durable Object classes, with a 5 GB free storage quota. Usage limits apply, and this is not an unlimited hosting promise. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/).
+The APIs use Cloudflare Workers Free and SQLite-backed Durable Objects; Cloudflare currently documents a free allowance of 100,000 Worker requests/day and 100 Durable Object classes, with a 5 GB free storage quota. Usage limits apply, and this is not an unlimited hosting promise. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/).
 
-A room invitation is valid for 20 minutes before admission. Once started, the room is retained for up to four hours. The room code and per-player 256-bit session keys are used to authenticate both seats; the 4-digit PIN is only the host's admission check.
+Leaderboard entries use device-local random IDs and player-selected callsigns rather than account details. The server checks input formats and plausible score/time bounds, but because gameplay results originate on the client these are community rankings, not cheat-proof esports verification. The leaderboard endpoint stores one best result per driver, mode, world and sprint sector. Subsequent backend file updates automatically trigger the Worker deployment workflow.\n\nA room invitation is valid for 20 minutes before admission. Once started, the room is retained for up to four hours. The room code and per-player 256-bit session keys are used to authenticate both seats; the 4-digit PIN is only the host's admission check.
