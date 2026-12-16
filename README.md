@@ -49,7 +49,7 @@ If the first Actions run stops at **Configure GitHub Pages** with “Get Pages s
 
 GitHub Pages cannot run the original `/api/drive` endpoint. The multiplayer service is included separately in `backend/cloudflare-worker` and must be deployed once to a free Cloudflare Workers account before invitations can be created.
 
-1. Create a Cloudflare API token with permission to edit Workers scripts for the account, and copy the account ID from the Cloudflare dashboard. Do not paste either secret into chat.
+1. Create a Cloudflare API token using the **Edit Cloudflare Workers** template, scope it to your account, and copy the account ID from the Cloudflare dashboard. Cloudflare's docs recommend this template for GitHub Actions. Creating a brand-new Worker may require the Workers product **Admin** role; if deployment reports a permission error, grant that role for the account. Do not paste either secret into chat.
 2. In GitHub, open **Settings → Secrets and variables → Actions → Secrets** and add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
 3. Open **Actions → Deploy STRADA Private Drive Backend → Run workflow**. The logs show the deployed `workers.dev` URL.
 4. In **Settings → Secrets and variables → Actions → Variables**, add `STRADA_API_URL` with the full endpoint, for example `https://strada-private-drive.<your-account-subdomain>.workers.dev/api/drive`.
