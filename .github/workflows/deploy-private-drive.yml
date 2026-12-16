@@ -1,6 +1,11 @@
 name: Deploy STRADA Private Drive Backend
 
 on:
+  push:
+    branches: [main]
+    paths:
+      - 'backend/cloudflare-worker/**'
+      - '.github/workflows/deploy-private-drive.yml'
   workflow_dispatch:
 
 permissions:
