@@ -19,6 +19,5 @@
       "tag": "v1",
       "new_sqlite_classes": ["DriveRoom", "CreateLimiter"]
     }
-  ],
-  "limits": { "cpu_ms": 10 }
+  ]
 }
