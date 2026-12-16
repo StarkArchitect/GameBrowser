@@ -827,7 +827,6 @@ console.log('Applied STRADA v1.7.0 Rush Hour Survival mode with denser traffic, 
   };
   replace('this.joinForm=!!entry.code||!this.host','this.joinForm=!!entry.code','new players start on the create-invitation screen');
   updated=updated.replaceAll('this.joinForm=!this.host','this.joinForm=false');
-  replace("if(name==='switch'){\n      this.joinForm=false","if(name==='switch'){\n      this.joinForm=!this.joinForm",'allow either player to switch between hosting and joining');
   replace("(this.host?row('switch','Host instead','duoKey'):'')",
     "row('switch','Create invitation instead','duoKey')",
     'switch from join form to host form');
