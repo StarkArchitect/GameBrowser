@@ -21,6 +21,10 @@ This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https:/
 - Restricts tuning purchases during races and time trials, and prevents upgrades while a career mission is active.
 - Adds Rush Hour Survival: a full-route 24 km challenge with 22% denser two-way traffic, clean-overtake scoring, close-pass bonuses, combo multipliers, collision/recovery penalties, finish-time bonuses, medals, and per-world local records. Medal upgrades award career credits and XP.
 - Displays a compact Rush score/time/combo pill only while the challenge is active; it disappears during menus and normal free driving.
+- Restores the Private Drive host flow on first launch; players can create an invitation without a pre-issued host pass, or switch to joining with a code.
+- Adds a standalone Cloudflare Worker multiplayer API using one SQLite-backed Durable Object per room, preserving the original 12-character room code, 4-digit admission PIN, encrypted WebRTC signalling, and fallback state relay.
+- Keeps the multiplayer service separate from GitHub Pages; the hosted Worker endpoint is injected at game build time through the `STRADA_API_URL` repository variable.
+- Applies per-IP invitation creation throttling, room-key authentication, short invite expiry, and room cleanup.
 - Builds the game as a static site for GitHub Pages.
 
 The upstream game already has touch controls; this edition tunes them rather than replacing the original driving system.
@@ -40,3 +44,17 @@ The original upstream MIT license and the included Three.js license remain part 
 ## First-time publishing
 
 If the first Actions run stops at **Configure GitHub Pages** with “Get Pages site failed”, open [GameBrowser → Settings → Pages](https://github.com/StarkArchitect/GameBrowser/settings/pages), set **Build and deployment → Source** to **GitHub Actions**, then save. After that, open [Actions](https://github.com/StarkArchitect/GameBrowser/actions), select **Build and deploy STRADA Mobile Edition**, and choose **Run workflow**. The next run builds and publishes the game.
+
+## Private Drive backend setup
+
+GitHub Pages cannot run the original `/api/drive` endpoint. The multiplayer service is included separately in `backend/cloudflare-worker` and must be deployed once to a free Cloudflare Workers account before invitations can be created.
+
+1. Create a Cloudflare API token with permission to edit Workers scripts for the account, and copy the account ID from the Cloudflare dashboard. Do not paste either secret into chat.
+2. In GitHub, open **Settings → Secrets and variables → Actions → Secrets** and add `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+3. Open **Actions → Deploy STRADA Private Drive Backend → Run workflow**. The logs show the deployed `workers.dev` URL.
+4. In **Settings → Secrets and variables → Actions → Variables**, add `STRADA_API_URL` with the full endpoint, for example `https://strada-private-drive.<your-account-subdomain>.workers.dev/api/drive`.
+5. Run **Build and deploy STRADA Mobile Edition** again so the endpoint is included in the game build.
+
+The API uses Cloudflare Workers Free and SQLite-backed Durable Objects; Cloudflare currently documents a free allowance of 100,000 Worker requests/day and 100 Durable Object classes, with a 5 GB free storage quota. Usage limits apply, and this is not an unlimited hosting promise. See [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) and [Durable Objects limits](https://developers.cloudflare.com/durable-objects/platform/limits/).
+
+A room invitation is valid for 20 minutes before admission. Once started, the room is retained for up to four hours. The room code and per-player 256-bit session keys are used to authenticate both seats; the 4-digit PIN is only the host's admission check.
