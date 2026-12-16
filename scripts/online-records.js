@@ -29,6 +29,10 @@ export class OnlineRecords {
     this.total=0;
     this.error='';
     this.profile=this.loadProfile();
+    this.saveProfile();
+    const style=document.createElement('style');
+    style.textContent='#strada-online-name{display:block;width:100%;min-height:46px;box-sizing:border-box;padding:11px 13px;margin:0 0 10px;border:1px solid #ffffff35;border-radius:7px;background:#101820;color:#fff;font:600 16px system-ui;letter-spacing:.04em}#strada-online-name:focus{outline:2px solid #e8bd62;outline-offset:2px}';
+    document.head.append(style);
     this.app.menu.root.addEventListener('change',event=>{
       if(event.target?.id==='strada-online-name')this.setName(event.target.value);
     });
