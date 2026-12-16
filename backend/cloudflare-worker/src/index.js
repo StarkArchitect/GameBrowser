@@ -31,7 +31,7 @@ export default {
     if (url.pathname === "/health" && request.method === "GET") {
       return json({ ok: true, service: "strada-private-drive", protocol: 1 });
     }
-    if (url.pathname !== "/api/drive") return json({ error: "not_found" }, 404);
+    if (!["/api/drive", "/api/leaderboard"].includes(url.pathname)) return json({ error: "not_found" }, 404);
 
     const origin = request.headers.get("Origin") || "";
     const allowed = (env.ALLOWED_ORIGINS || "https://starkarchitect.github.io")
@@ -39,12 +39,41 @@ export default {
     if (origin && !allowed.includes(origin)) return json({ error: "origin" }, 403);
     const cors = origin ? {
       "access-control-allow-origin": origin,
-      "access-control-allow-methods": "POST, OPTIONS",
+      "access-control-allow-methods": "GET, POST, OPTIONS",
       "access-control-allow-headers": "content-type",
       "access-control-max-age": "86400",
       "vary": "Origin",
     } : {};
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers: cors });
+
+    if (url.pathname === "/api/leaderboard") {
+      if (!["GET", "POST"].includes(request.method)) return json({ error: "request" }, 405, cors);
+      let internalRequest;
+      if (request.method === "GET") {
+        internalRequest = new Request("https://leaderboard.internal/api/leaderboard" + url.search, { method: "GET" });
+      } else {
+        let raw;
+        try {
+          raw = await request.text();
+          if (raw.length > 2400) return json({ error: "request" }, 413, cors);
+          JSON.parse(raw);
+        } catch {
+          return json({ error: "request" }, 400, cors);
+        }
+        internalRequest = new Request("https://leaderboard.internal/api/leaderboard", {
+          method: "POST",
+          headers: { "content-type": "application/json" },
+          body: raw,
+        });
+      }
+      const leaderboard = env.LEADERBOARD.get(env.LEADERBOARD.idFromName("global"));
+      const response = await leaderboard.fetch(internalRequest);
+      return new Response(response.body, {
+        status: response.status,
+        headers: { ...Object.fromEntries(response.headers), ...cors },
+      });
+    }
+
     if (request.method !== "POST") return json({ error: "request" }, 405, cors);
 
     let body;
@@ -255,5 +284,146 @@ export class CreateLimiter {
 
   async alarm() {
     await this.state.storage.delete("window");
+  }
+}
+
+
+export class OnlineLeaderboard {
+  constructor(state) {
+    this.state = state;
+    this.ready = null;
+    this.queue = Promise.resolve();
+  }
+
+  async ensureSchema() {
+    if (!this.ready) {
+      this.ready = Promise.resolve().then(() => {
+        this.state.storage.sql.exec(`
+          CREATE TABLE IF NOT EXISTS global_records (
+            mode TEXT NOT NULL,
+            world TEXT NOT NULL,
+            sector INTEGER NOT NULL,
+            player_id TEXT NOT NULL,
+            name TEXT NOT NULL,
+            score INTEGER NOT NULL,
+            time REAL NOT NULL,
+            updated_at INTEGER NOT NULL,
+            PRIMARY KEY (mode, world, sector, player_id)
+          )
+        `);
+        this.state.storage.sql.exec(`
+          CREATE INDEX IF NOT EXISTS global_records_rank
+          ON global_records (mode, world, sector, score DESC, time ASC)
+        `);
+      });
+    }
+    await this.ready;
+  }
+
+  fetch(request) {
+    const work = this.queue.then(() => this.handle(request));
+    this.queue = work.then(() => undefined, () => undefined);
+    return work;
+  }
+
+  async handle(request) {
+    await this.ensureSchema();
+    const url = new URL(request.url);
+    if (request.method === "GET") return this.readBoard(url);
+    if (request.method === "POST") return this.saveRecord(request);
+    return json({ error: "request" }, 405);
+  }
+
+  boardParams(url, body = null) {
+    const mode = body?.mode || url.searchParams.get("mode");
+    const world = body?.world || url.searchParams.get("world");
+    const sectorValue = body?.sector ?? url.searchParams.get("sector");
+    const sector = mode === "sprint" ? Number(sectorValue) : -1;
+    if (!["rush", "trial", "sprint"].includes(mode)) return null;
+    if (!["passo", "blackpine", "riviera"].includes(world)) return null;
+    if (mode === "sprint" && (!Number.isInteger(sector) || sector < 0 || sector > 5)) return null;
+    return { mode, world, sector };
+  }
+
+  async readBoard(url) {
+    const params = this.boardParams(url);
+    if (!params) return json({ error: "board" }, 400);
+    const { mode, world, sector } = params;
+    const playerId = url.searchParams.get("playerId") || "";
+    const order = mode === "rush" ? "score DESC, time ASC, updated_at ASC" : "time ASC, score DESC, updated_at ASC";
+    const rows = this.state.storage.sql.exec(
+      `SELECT player_id, name, score, time, updated_at FROM global_records
+       WHERE mode = ? AND world = ? AND sector = ?
+       ORDER BY ${order} LIMIT 25`,
+      mode, world, sector
+    ).toArray();
+    let mine = null;
+    if (/^[a-f0-9-]{36}$/.test(playerId)) {
+      const own = this.state.storage.sql.exec(
+        `SELECT player_id, name, score, time, updated_at FROM global_records
+         WHERE mode = ? AND world = ? AND sector = ? AND player_id = ? LIMIT 1`,
+        mode, world, sector, playerId
+      ).toArray()[0] || null;
+      if (own) {
+        const betterSql = mode === "rush"
+          ? "SELECT COUNT(*) AS n FROM global_records WHERE mode = ? AND world = ? AND sector = ? AND (score > ? OR (score = ? AND time < ?))"
+          : "SELECT COUNT(*) AS n FROM global_records WHERE mode = ? AND world = ? AND sector = ? AND (time < ? OR (time = ? AND score > ?))";
+        const count = mode === "rush"
+          ? this.state.storage.sql.exec(betterSql, mode, world, sector, own.score, own.score, own.time).toArray()[0].n
+          : this.state.storage.sql.exec(betterSql, mode, world, sector, own.time, own.time, own.score).toArray()[0].n;
+        mine = { ...own, rank: Number(count) + 1 };
+      }
+    }
+    return json({
+      ok: true, mode, world, sector,
+      entries: rows.map((row, index) => ({
+        rank: index + 1, name: row.name, score: row.score,
+        time: row.time, updatedAt: row.updated_at,
+      })),
+      mine: mine ? {
+        rank: mine.rank, name: mine.name, score: mine.score,
+        time: mine.time, updatedAt: mine.updated_at,
+      } : null,
+      total: Number(this.state.storage.sql.exec(
+        "SELECT COUNT(*) AS n FROM global_records WHERE mode = ? AND world = ? AND sector = ?",
+        mode, world, sector
+      ).toArray()[0].n),
+    });
+  }
+
+  async saveRecord(request) {
+    let body;
+    try { body = await request.json(); } catch { return json({ error: "request" }, 400); }
+    const params = this.boardParams(new URL(request.url), body);
+    const playerId = String(body?.playerId || "");
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    const score = body?.score;
+    const time = body?.time;
+    if (!params || !/^[a-f0-9-]{36}$/.test(playerId) ||
+        !/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,15}$/.test(name) ||
+        !Number.isInteger(score) || score < 0 || score > 1000000 ||
+        typeof time !== "number" || !Number.isFinite(time) || time < 10 || time > 7200) {
+      return json({ error: "record" }, 400);
+    }
+    if (params.mode === "rush" && (score < 1 || time < 60)) return json({ error: "record" }, 400);
+    if (params.mode !== "rush" && score !== 0) return json({ error: "record" }, 400);
+    const { mode, world, sector } = params;
+    const existing = this.state.storage.sql.exec(
+      "SELECT score, time FROM global_records WHERE mode = ? AND world = ? AND sector = ? AND player_id = ? LIMIT 1",
+      mode, world, sector, playerId
+    ).toArray()[0];
+    const improved = !existing || (mode === "rush"
+      ? score > existing.score || (score === existing.score && time < existing.time)
+      : time < existing.time);
+    if (!improved) return json({ ok: true, accepted: false, reason: "not_better" });
+    const now = Date.now();
+    this.state.storage.sql.exec(
+      `INSERT INTO global_records (mode, world, sector, player_id, name, score, time, updated_at)
+       VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+       ON CONFLICT(mode, world, sector, player_id) DO UPDATE SET
+         name = excluded.name, score = excluded.score, time = excluded.time, updated_at = excluded.updated_at`,
+      mode, world, sector, playerId, name, score, time, now
+    );
+    return json({ ok: true, accepted: true, mode, world, sector });
   }
 }
