@@ -166,6 +166,7 @@ export class RushMode {
     const total=this.score+timeBonus;
     const medal=total>=30000?3:total>=17000?2:total>=7500?1:0;
     const oldMedal=this.records.medal;
+    const newRecord=total>this.records.bestScore;
     const reward=medal>oldMedal?rewardCredits[medal]-rewardCredits[oldMedal]:0;
     const xp=medal>oldMedal?rewardXp[medal]-rewardXp[oldMedal]:0;
     if(reward&&this.app.career){
@@ -185,7 +186,7 @@ export class RushMode {
       medalName:medalName[medal],reward,xp,
       passes:this.passes,nearMisses:this.nearMisses,
       collisions:this.collisions,recoveries:this.recoveries,
-      bestCombo:this.bestCombo,newRecord:total>=this.records.bestScore
+      bestCombo:this.bestCombo,newRecord
     };
     this.active=false;
     this.finishedRun=true;
