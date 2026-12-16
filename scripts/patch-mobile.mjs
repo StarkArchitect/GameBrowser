@@ -868,8 +868,8 @@ console.log('Applied STRADA v1.11.0 Rush Hour Survival, Private Drive and Rivals
     "        (board.profileError?'<div class=detail>'+board.profileError+'</div>':board.profileSaved?'<div class=detail>CALLSIGN RESERVED · Unique across all STRADA Rivals boards. Names are case-insensitive.</div>':'<div class=detail>NOT RESERVED · Save your callsign before submitting global records. Each name can belong to only one driver.</div>')+",
     "        '<div class=kicker>DRIVER PASSPORT &nbsp; / &nbsp; '+(board.profileSaved?'LINKED':'DEVICE ACCESS')+'</div>'+",
     "        (board.profileSaved?row('online-create-link',board.linkBusy?'Generating code…':'Create device-link code','share',(board.deviceCount||1)+'/5 DEVICES'):'')+",
-    "        (board.linkCode?'<label class=driveNote for=strada-link-result>ONE-TIME LINK CODE</label><input id=strada-link-result readonly value="'+board.linkCode+'"><div class=detail>Use this code on another device within 15 minutes. It works once; this device stays linked.</div>':'')+",
-    "        '<label class=driveNote for=strada-link-code>LINK AN EXISTING DRIVER</label><input id=strada-link-code maxlength=39 autocapitalize=characters autocomplete=off placeholder="XXXX-XXXX-…" value="'+board.linkDraft+'">'+",
+    "        (board.linkCode?'<label class=driveNote for=strada-link-result>ONE-TIME LINK CODE</label><input id=strada-link-result readonly value=\"'+board.linkCode+'\"><div class=detail>Use this code on another device within 15 minutes. It works once; this device stays linked.</div>':'')+",
+    "        '<label class=driveNote for=strada-link-code>LINK AN EXISTING DRIVER</label><input id=strada-link-code maxlength=39 autocapitalize=characters autocomplete=off placeholder=\"XXXX-XXXX-…\" value=\"'+board.linkDraft+'\">'+",
     "        row('online-link-device',board.linkingDevice?'Linking…':'Link this device','link')+",
 
     "        row('online-mode-trial','Full-route time trial','timer',active('trial'))+row('online-mode-sprint','Sector sprint','flag',active('sprint'))+row('online-mode-rush','Rush Hour Survival','flag',active('rush'))+",
