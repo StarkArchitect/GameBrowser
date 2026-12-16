@@ -822,17 +822,17 @@ console.log('Applied STRADA v1.8.0 Rush Hour Survival and Private Drive upgrades
     updated=updated.replace(needle,replacement);
   };
   if(!updated.includes("import {OnlineRecords} from './online-records.js'")){
-    const needle="import {RushMode} from './rush-mode.js'\\n";
-    replace(needle,needle+"import {OnlineRecords} from './online-records.js'\\n",'OnlineRecords import');
+    const needle="import {RushMode} from './rush-mode.js'\n";
+    replace(needle,needle+"import {OnlineRecords} from './online-records.js'\n",'OnlineRecords import');
   }
   if(!updated.includes('this.online=new OnlineRecords(this)')){
-    const needle='    this.menu=new Menu(this)\\n';
-    replace(needle,needle+'    this.online=new OnlineRecords(this)\\n','OnlineRecords controller');
+    const needle='    this.menu=new Menu(this)\n';
+    replace(needle,needle+'    this.online=new OnlineRecords(this)\n','OnlineRecords controller');
   }
   if(!updated.includes("this.online?.submitTrial(s.timing)")){
-    const needle='    this.career?.event(type,data)\\n    this.audio.cue(type,data)\\n';
+    const needle='    this.career?.event(type,data)\n    this.audio.cue(type,data)\n';
     replace(needle,
-      '    this.career?.event(type,data)\\n    if(type===\'finish\'&&!s.pair&&!s.competing&&s.racing&&s.valid)this.online?.submitTrial(s.timing)\\n    this.audio.cue(type,data)\\n',
+      '    this.career?.event(type,data)\n    if(type===\'finish\'&&!s.pair&&!s.competing&&s.racing&&s.valid)this.online?.submitTrial(s.timing)\n    this.audio.cue(type,data)\n',
       'full-route time-trial submission');
   }
   write(file,updated);
@@ -871,7 +871,7 @@ console.log('Applied STRADA v1.8.0 Rush Hour Survival and Private Drive upgrades
     "        row('online-refresh','Refresh rankings','refresh')+row('back','Back','left')+'</div>'",
     "      footer=backHint",
     "    }"
-  ].join('\\n')+'\\n';
+  ].join('\n')+'\n';
   if(!updated.includes("if(this.page==='online'){"))replace("    if(this.page==='worlds'){",page+"    if(this.page==='worlds'){",'online leaderboard page');
   const actions=[
     "    if(name==='online'){this.go('online');app.online.refresh();return}",
@@ -879,10 +879,10 @@ console.log('Applied STRADA v1.8.0 Rush Hour Survival and Private Drive upgrades
     "    if(name.startsWith('online-mode-')){app.online.selectMode(name.slice(12));return}",
     "    if(name==='online-sector-prev'){app.online.selectSector(-1);return}",
     "    if(name==='online-sector-next'){app.online.selectSector(1);return}"
-  ].join('\\n')+'\\n';
+  ].join('\n')+'\n';
   if(!updated.includes("if(name==='online'){this.go('online');app.online.refresh();return}")){
-    replace("    const event=s.racing||s.competing\\n",
-      "    const event=s.racing||s.competing\\n"+actions,
+    replace("    const event=s.racing||s.competing\n",
+      "    const event=s.racing||s.competing\n"+actions,
       'online leaderboard actions');
   }
   write(file,updated);
