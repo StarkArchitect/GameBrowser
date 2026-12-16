@@ -127,6 +127,7 @@ export class Career {
       success:true,type:'sprint',index:active.index,name:event.name,time,medals,reward,xp,
       newRecord:record,medalUpgrade,reason:medals===3?'Gold medal — excellent pace.':medals===2?'Silver medal — strong run.':'Bronze medal — event completed.'
     };
+    this.app.online?.submitSprint(active.index,time);
     this.active=null;
     this.save();
   }
