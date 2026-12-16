@@ -808,4 +808,33 @@ export function setWorld(id){
 }
 console.log('Applied STRADA v1.7.0 Rush Hour Survival mode with denser traffic, scoring, medals, local records and rewards.');
 
+/* PRIVATE DRIVE BACKEND WIRING */
+{
+  const {file,content}=read('src/private-link.js');
+  const old="response=await fetch('/api/drive',{";
+  const fresh="response=await fetch(import.meta.env.VITE_STRADA_API_URL || '/api/drive',{";
+  if(!content.includes(fresh)){
+    if(!content.includes(old))throw new Error('Could not locate Private Drive API endpoint.');
+    write(file,content.replace(old,fresh));
+  }
+}
+{
+  const {file,content}=read('src/duo.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not enable Private Drive host flow: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace('this.joinForm=!!entry.code||!this.host','this.joinForm=!!entry.code','new players start on the create-invitation screen');
+  updated=updated.replaceAll('this.joinForm=!this.host','this.joinForm=false');
+  replace("(this.host?row('switch','Host instead','duoKey'):'')",
+    "row('switch','Create invitation instead','duoKey')",
+    'switch from join form to host form');
+  replace("      body=(this.replace?row('replace','Replace open drive','restart',true):row('create','Create invitation','duo',true))+\n        adjust('duo-sector','Start',sections[this.sector].name,'pin')+car+\n        row('remember',this.saved?'Saved on this device':'Remember this device',this.saved?'check':'duoKey')+\n        '<div class=extraDuo>'+row('switch','Join with code','duoCopy')+row('forget',this.confirmForget?'Forget now':'Forget host pass','close')+'</div>'+\n        '<p class=driveNote>Two cars on a private road. Both see your weather and lighting.</p>'",
+    "      body=(this.replace?row('replace','Replace open drive','restart',true):row('create','Create invitation','duo',true))+\n        adjust('duo-sector','Start',sections[this.sector].name,'pin')+car+\n        '<div class=extraDuo>'+row('switch','Join with code','duoCopy')+'</div>'+\n        '<p class=driveNote>Create a room and share its 12-character code or QR. Your friend can join from another phone or browser; no host pass is required.</p>'",
+    'remove missing host-pass controls');
+  write(file,updated);
+}
+console.log('Connected the original Private Drive client to the optional hosted API and restored first-run room creation.');
+
 console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sprints, custom races and route worlds.');
