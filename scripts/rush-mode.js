@@ -188,6 +188,7 @@ export class RushMode {
       collisions:this.collisions,recoveries:this.recoveries,
       bestCombo:this.bestCombo,newRecord
     };
+    this.app.online?.submitRush(this.result);
     this.active=false;
     this.finishedRun=true;
     s.rushMode=false;
