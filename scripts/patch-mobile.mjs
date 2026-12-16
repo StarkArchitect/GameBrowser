@@ -806,7 +806,7 @@ export function setWorld(id){
   if(!updated.includes("if(name==='rushNow'||name==='rushRetry')"))replace(actionNeedle,actionBlock+actionNeedle,'Rush actions');
   write(file,updated);
 }
-console.log('Applied STRADA v1.8.0 Rush Hour Survival and Private Drive upgrades with denser traffic, scoring, medals, local records and rewards.');
+console.log('Applied STRADA v1.9.0 Rush Hour Survival, Private Drive and Rivals upgrades with denser traffic, scoring, medals, local records and rewards.');
 
 
 /* STRADA RIVALS — ONLINE DRIVER, GLOBAL BOARDS AND SUBMISSION HOOKS */
