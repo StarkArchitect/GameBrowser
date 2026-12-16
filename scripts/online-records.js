@@ -2,7 +2,8 @@ import {worldId} from './route.js';
 
 const profileKey='strada-online-driver-v1';
 const modes=['trial','sprint','rush'];
-const cleanName=value=>String(value||'').replace(/[^A-Za-z0-9 _.-]/g,'').trim().slice(0,16);
+const cleanName=value=>String(value||'').normalize('NFKC').replace(/[^A-Za-z0-9 _.-]/g,'').replace(/\s+/g,' ').trim().slice(0,16);
+const validCredential=value=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
 const makeId=()=>{
   try{return crypto.randomUUID().toLowerCase()}catch{
     const bytes=crypto.getRandomValues(new Uint8Array(16));
@@ -11,6 +12,7 @@ const makeId=()=>{
     return hex.slice(0,8)+'-'+hex.slice(8,12)+'-'+hex.slice(12,16)+'-'+hex.slice(16,20)+'-'+hex.slice(20);
   }
 };
+const makeCredential=()=>Array.from(crypto.getRandomValues(new Uint8Array(32)),v=>v.toString(16).padStart(2,'0')).join('');
 const formatTime=value=>{
   const n=Math.max(0,Number(value)||0);
   const minutes=Math.floor(n/60);
@@ -29,39 +31,88 @@ export class OnlineRecords {
     this.total=0;
     this.error='';
     this.profile=this.loadProfile();
+    this.nameDraft=this.profile.name;
+    this.nameDirty=false;
+    this.profileSaved=false;
+    this.savingName=false;
+    this.profileError='';
     this.saveProfile();
     const style=document.createElement('style');
     style.textContent='#strada-online-name{display:block;width:100%;min-height:46px;box-sizing:border-box;padding:11px 13px;margin:0 0 10px;border:1px solid #ffffff35;border-radius:7px;background:#101820;color:#fff;font:600 16px system-ui;letter-spacing:.04em}#strada-online-name:focus{outline:2px solid #e8bd62;outline-offset:2px}';
     document.head.append(style);
-    this.app.menu.root.addEventListener('change',event=>{
-      if(event.target?.id==='strada-online-name')this.setName(event.target.value);
+    this.app.menu.root.addEventListener('input',event=>{
+      if(event.target?.id==='strada-online-name'){
+        this.nameDraft=event.target.value;
+        this.nameDirty=true;
+        this.profileError='';
+      }
     });
   }
   loadProfile(){
-    try{
-      const raw=JSON.parse(localStorage.getItem(profileKey)||'{}');
-      return {
-        id:/^[a-f0-9-]{36}$/.test(raw.id||'')?raw.id:makeId(),
-        name:cleanName(raw.name)||('Driver-'+Math.random().toString(36).slice(2,6).toUpperCase())
-      };
-    }catch{
-      return {id:makeId(),name:'Driver-'+Math.random().toString(36).slice(2,6).toUpperCase()};
-    }
+    let raw={};
+    try{raw=JSON.parse(localStorage.getItem(profileKey)||'{}')}catch{}
+    return {
+      id:/^[a-f0-9-]{36}$/.test(raw.id||'')?raw.id:makeId(),
+      credential:validCredential(raw.credential)?raw.credential:makeCredential(),
+      name:cleanName(raw.name)||('Driver-'+Math.random().toString(36).slice(2,6).toUpperCase())
+    };
   }
   saveProfile(){
     try{localStorage.setItem(profileKey,JSON.stringify(this.profile))}catch{}
   }
-  setName(value){
-    const name=cleanName(value);
-    if(name.length<2){
-      this.app.hud.toast('Driver name must have at least 2 characters.',2.4);
+  async reserveName(){
+    const field=this.app.menu.root.querySelector('#strada-online-name');
+    const name=cleanName(field?.value??this.nameDraft);
+    if(name.length<2||!/^[A-Za-z0-9][A-Za-z0-9 _.-]{1,15}$/.test(name)){
+      this.profileError='Use 2–16 letters, numbers, spaces, dots, hyphens or underscores.';
+      this.app.hud.toast(this.profileError,2.8);
+      this.render();
       return false;
     }
-    this.profile.name=name;
-    this.saveProfile();
-    this.app.hud.toast('Driver name saved.',1.8);
-    if(this.app.menu.page==='online')this.refresh();
-    return true;
+    if(!this.endpoint){
+      this.profileError='The online name service is not configured in this build.';
+      this.render();
+      return false;
+    }
+    this.nameDraft=name;
+    this.nameDirty=true;
+    this.savingName=true;
+    this.profileError='Checking callsign availability…';
+    this.render();
+    let reserved=false;
+    try{
+      const response=await fetch(this.endpoint,{
+        method:'POST',credentials:'omit',cache:'no-store',
+        headers:{'content-type':'application/json'},
+        body:JSON.stringify({action:'profile',playerId:this.profile.id,credential:this.profile.credential,name})
+      });
+      const data=await response.json();
+      if(!response.ok||!data.ok){
+        if(response.status===409||data.error==='name_taken')throw new Error('name_taken');
+        if(response.status===403||data.error==='profile')throw new Error('profile');
+        throw new Error(data.error||'network');
+      }
+      this.profile.name=cleanName(data.profile?.name)||name;
+      this.nameDraft=this.profile.name;
+      this.nameDirty=false;
+      this.profileSaved=true;
+      this.profileError='';
+      this.saveProfile();
+      this.app.hud.toast('CALLSIGN RESERVED · '+this.profile.name,2.6);
+      reserved=true;
+    }catch(error){
+      this.profileError=error.message==='name_taken'
+        ?'That name is already taken. Choose a different callsign.'
+        :error.message==='profile'
+          ?'This device profile could not be verified. Keep its saved browser data and try again.'
+          :'Could not reserve the name. Check your connection and try again.';
+      this.app.hud.toast(this.profileError,3.2);
+    }finally{
+      this.savingName=false;
+      this.render();
+    }
+    if(reserved)await this.refresh();
+    return reserved;
   }
   selectMode(mode){
     if(!modes.includes(mode))return;
@@ -99,6 +150,14 @@ export class OnlineRecords {
       this.entries=Array.isArray(data.entries)?data.entries:[];
       this.mine=data.mine||null;
       this.total=Number(data.total)||0;
+      if(data.profile){
+        this.profileSaved=!!data.profile.reserved;
+        if(!this.nameDirty&&typeof data.profile.name==='string'){
+          this.profile.name=cleanName(data.profile.name)||this.profile.name;
+          this.nameDraft=this.profile.name;
+          this.saveProfile();
+        }
+      }else this.profileSaved=false;
     }catch{
       this.error='Could not load global records. Check your connection and try again.';
     }finally{
@@ -111,9 +170,13 @@ export class OnlineRecords {
   }
   async submit(mode,{score=0,time=0,sector=-1}={}){
     if(!this.endpoint||!modes.includes(mode)||!Number.isFinite(time)||time<=0)return false;
+    if(!this.profileSaved){
+      this.app.hud.toast('Save and reserve your driver name in Global Leaderboards first.',3.2);
+      return false;
+    }
     const payload={
       mode,world:worldId,sector:mode==='sprint'?sector:-1,
-      playerId:this.profile.id,name:this.profile.name,
+      playerId:this.profile.id,credential:this.profile.credential,
       score:Math.max(0,Math.floor(Number(score)||0)),
       time:Number(Number(time).toFixed(3))
     };
@@ -124,6 +187,11 @@ export class OnlineRecords {
         body:JSON.stringify(payload),keepalive:true
       });
       const data=await response.json();
+      if(response.status===403&&data.error==='profile'){
+        this.profileSaved=false;
+        this.profileError='Save your driver name again to verify this device profile.';
+        if(this.app.menu.page==='online')this.render();
+      }
       if(!response.ok||!data.ok)throw new Error(data.error||'network');
       if(data.accepted){
         this.app.hud.toast('GLOBAL RECORD UPDATED · '+this.profile.name,2.5);
@@ -151,7 +219,8 @@ export class OnlineRecords {
     return {
       mode:this.mode,sector:this.sector,loading:this.loading,
       entries:this.entries,mine:this.mine,total:this.total,error:this.error,
-      name:this.profile.name,world:worldId
+      name:this.nameDraft,profileSaved:this.profileSaved,savingName:this.savingName,
+      profileError:this.profileError,world:worldId
     };
   }
 }
