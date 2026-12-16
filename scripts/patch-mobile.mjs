@@ -884,8 +884,8 @@ console.log('Applied STRADA v1.10.0 Rush Hour Survival, Private Drive and Rivals
     "    if(name==='online-sector-next'){app.online.selectSector(1);return}"
   ].join('\n')+'\n';
   if(!updated.includes("if(name==='online'){this.go('online');app.online.refresh();return}")){
-    replace("    const event=s.racing||s.competing\n",
-      "    const event=s.racing||s.competing\n"+actions,
+    replace("  async act(name,step=1){\n    const app=this.app,p=app.prefs,s=app.state\n    const event=s.racing||s.competing\n",
+      "  async act(name,step=1){\n    const app=this.app,p=app.prefs,s=app.state\n    const event=s.racing||s.competing\n"+actions,
       'online leaderboard actions');
   }
   write(file,updated);
