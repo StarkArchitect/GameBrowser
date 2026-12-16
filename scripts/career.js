@@ -51,17 +51,23 @@ export class Career {
           weight:finite(u.weight,0,3),gearbox:finite(u.gearbox,0,3)
         };
       }
+      const handling={};
+      for(let i=0;i<lineup.length;i++){
+        const value=raw.handling?.[i];
+        handling[i]=Number.isInteger(value)&&value>=0&&value<=2?value:1;
+      }
       const savedWorldSprints=Array.isArray(raw.sprintsByWorld?.[worldId])?raw.sprintsByWorld[worldId]:(worldId==='passo'&&Array.isArray(raw.sprints)?raw.sprints:[]);
       return {
         credits:finite(raw.credits,0,999999),
         xp:finite(raw.xp,0,999999),
         completed:Array.isArray(raw.completed)?[...new Set(raw.completed.filter(n=>Number.isInteger(n)&&n>=0&&n<careerMissions.length))]:[],
         upgrades,
+        handling,
         sprints:Array.from({length:sprintEvents.length},(_,i)=>({best:finite(savedWorldSprints[i]?.best,0,99999),medals:finite(savedWorldSprints[i]?.medals,0,3),cleared:!!savedWorldSprints[i]?.cleared})),
         sprintsByWorld:raw.sprintsByWorld&&typeof raw.sprintsByWorld==='object'?raw.sprintsByWorld:{}
       };
     }catch{
-      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
+      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),handling:Object.fromEntries(lineup.map((_,i)=>[i,1])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
     }
   }
   save(){
@@ -75,7 +81,26 @@ export class Career {
   upgrades(car=this.app.state.carId){return this.data.upgrades[car]||emptyUpgrades()}
   applyToState(){
     if(!this.app.state)return;
-    this.app.state.tuning={...this.upgrades(this.app.state.carId)};
+    const car=this.app.state.carId;
+    this.app.state.tuning={...this.upgrades(car)};
+    this.app.state.handling=this.handlingPreset(car);
+  }
+  handlingPreset(car=this.app.state.carId){
+    const value=this.data.handling?.[car];
+    return Number.isInteger(value)&&value>=0&&value<=2?value:1;
+  }
+  setHandling(preset){
+    if(!Number.isInteger(preset)||preset<0||preset>2)return {ok:false,reason:'Unknown chassis setup.'};
+    if(this.active)return {ok:false,reason:'Finish or abandon your active career mission before changing chassis setup.'};
+    if(this.app.state.competing||this.app.state.racing)return {ok:false,reason:'Chassis setup is locked during races and timed events. Choose it before the start.'};
+    const car=this.app.state.carId;
+    this.data.handling=this.data.handling||Object.fromEntries(lineup.map((_,i)=>[i,1]));
+    this.data.handling[car]=preset;
+    this.save();
+    this.applyToState();
+    this.app.invalidate();
+    const names=['Road','Sport','Track'];
+    return {ok:true,reason:names[preset]+' chassis setup applied to '+lineup[car].name+'.'};
   }
   isUnlocked(index){return index===0||this.data.completed.includes(index-1)}
   status(index){

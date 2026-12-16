@@ -93,7 +93,7 @@ if (touchDevice) {
     if (document.getElementById('strada-build-tag') || !document.body) return;
     const tag = document.createElement('div');
     tag.id = 'strada-build-tag';
-    tag.textContent = 'STRADA · v1.12.0';
+    tag.textContent = 'STRADA · v1.13.0';
     document.body.append(tag);
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', addBuildTag, { once: true });
@@ -218,6 +218,23 @@ if (touchDevice) {
   }
 
   {
+    const { file, content } = read('src/ride.js');
+    let updated = content;
+    const replace = (needle, replacement, label) => {
+      if (!updated.includes(needle)) throw new Error('Could not patch ride.js: ' + label);
+      updated = updated.replace(needle, replacement);
+    };
+    replace("function impactResponse(ride,cfg,dt){",
+      "function impactResponse(ride,cfg,dt,handling=1){\n  const rate=cfg.spring*(handling===0?.91:handling===2?1.105:1)", 'impact spring response');
+    replace("const k=18.9*cfg.spring", "const k=18.9*rate", 'front shock response');
+    replace("const k=26.5*cfg.spring", "const k=26.5*rate", 'rack shock response');
+    replace("impactResponse(ride,cfg,dt)", "impactResponse(ride,cfg,dt,s.handling)", 'pass handling setup');
+    replace("  const kick=arch*(v*.344-u*side*.155)/cfg.spring",
+      "  const rate=cfg.spring*(s.handling===0?.91:s.handling===2?1.105:1)\n  const kick=arch*(v*.344-u*side*.155)/rate", 'rack impact response');
+    write(file, updated);
+  }
+
+  {
     const { file, content } = read('src/chassis.js');
     let updated = content;
     const replace = (needle, replacement, label) => {
@@ -238,6 +255,16 @@ if (touchDevice) {
       "const drag=power/(s.car.speed*speedFactor/3.6)**3*speed*speed*.89", 'top-speed drag');
     replace("  const coefficient=car.grip*(1.274-.221*wet)*(pilot?1.065:1)\n",
       "  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)\n", 'tyre grip');
+    replace("  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)\n",
+      "  const handling=s.handling??1\n  const steeringRatio=handling===0?.965:handling===2?1.035:1\n  const steeringLock=cfg.lock*steeringRatio\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)\n", 'handling setup state');
+    replace("speed*.887*cfg.lock", "speed*.887*steeringLock", 'setup steering ratio');
+    replace("const manual=s.angle*cfg.lock", "const manual=s.angle*steeringLock", 'manual steering ratio');
+    replace("s.steerDemand=clamp((s.wrecked?0:desired)+ride.rack,-cfg.lock,cfg.lock)",
+      "s.steerDemand=clamp((s.wrecked?0:desired)+ride.rack,-steeringLock,steeringLock)", 'steering range');
+    replace("const fBias=mix(cfg.brakes,weightF,.536)",
+      "const fBias=clamp(mix(cfg.brakes,weightF,.536)+(handling===0?-.012:handling===2?.018:0),.36,.74)", 'brake balance');
+    replace("const ride=s.ride,rate=cfg.spring",
+      "const ride=s.ride,rate=cfg.spring*(s.handling===0?.91:s.handling===2?1.105:1)", 'suspension spring rate');
     replace("s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed/3.6))",
       "s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed*(1+.025*(s.tuning?.gearbox||0))/3.6))", 'top speed clamp');
     write(file, updated);
@@ -255,7 +282,7 @@ if (touchDevice) {
         "import {tracks} from './audio.js'\nimport {careerMissions} from './career.js'\n", 'career missions');
     }
     replace("const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',race:'Road race',",
-      "const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',careerFinish:'Mission result',race:'Road race',", 'page titles');
+      "const labelsMap={lobby:'Private drive',duoFinish:'Punta Stella',exitPair:'End drive?',pause:'Pause',career:'Career',tuning:'Performance tuning',handling:'Chassis setup',careerFinish:'Mission result',race:'Road race',", 'page titles');
     replace("        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+\n        row('photo','Photo mode','photo')",
       "        (!event&&this.app.duo.online?row('lobby','Private drive','duo'):'')+bookmark+row('route','Route map','pin')+challenge+times+row('career','Career & rewards','trophy')+row('tuning','Performance tuning','tune')+\n        row('photo','Photo mode','photo')", 'pause menu');
     replace("       row('workshop','Customise','tune',icon('arrow',15))+'</div>'",
@@ -286,7 +313,7 @@ if (touchDevice) {
       "      }).join('')",
       "      body='<div class=stack><div class=kicker>WORKSHOP &nbsp; / &nbsp; '+car.name+'</div><div class=subhead>Performance tuning</div><div class=detail>Upgrades change the driving physics. Engine adds power, tyres add grip, weight reduction improves power-to-weight, and the gearbox raises the speed range. Each part has three stages.</div>'+",
       "        stats([['Engine output',vehicle.power+' hp'],['Vehicle mass',vehicle.weight+' kg'],['Tyre grip',vehicle.grip],['Top speed',vehicle.speed+' km/h'],['Available credits',career.data.credits+' CR']])+",
-      "        (career.active?'<p class=detail>Finish or abandon your active career mission before buying upgrades.</p>':'')+upgrades+row('back','Back','left')+'</div>'",
+      "        (career.active?'<p class=detail>Finish or abandon your active career mission before buying upgrades.</p>':'')+upgrades+row('handling','Chassis setup','sliders')+row('back','Back','left')+'</div>'",
       "      footer=backHint",
       "    }",
       "    if(this.page==='careerFinish'){",
@@ -294,6 +321,29 @@ if (touchDevice) {
       "      body='<div class=stack><div class=kicker>CAREER &nbsp; / &nbsp; '+(result.success?'REWARD UNLOCKED':'ATTEMPT ENDED')+'</div><div class=subhead>'+(result.success?'Mission complete':'Mission not completed')+'</div><div class=detail>'+result.name+' · '+result.reason+'</div>'+",
       "        stats([['Credits earned','+'+result.reward+' CR'],['Experience earned','+'+result.xp+' XP'],['Total credits',this.app.career.data.credits+' CR'],['Driver level','Level '+this.app.career.level()]])+",
       "        row('career','Career map','trophy')+row('resume','Continue driving','resume')+'</div>'",
+      "      footer=backHint",
+      "    }",
+      "    if(this.page==='handling'){",
+      "      const career=this.app.career",
+      "      const selected=career.handlingPreset(s.carId)",
+      "      const presets=[",
+      "        {name:'Road',spring:'−9%',steering:'−3.5%',bias:'−1.2% front'},",
+      "        {name:'Sport',spring:'Stock',steering:'Stock',bias:'Stock'},",
+      "        {name:'Track',spring:'+10.5%',steering:'+3.5%',bias:'+1.8% front'}",
+      "      ]",
+      "      const choices=presets.map((preset,i)=>row('handling-'+i,preset.name,'#0'+(i+1),i===selected?'ACTIVE':'SELECT')).join('')",
+      "      const wheels=s.ride?.wheels||[]",
+      "      const average=key=>wheels.length?wheels.reduce((total,w)=>total+(Number(w[key])||0),0)/wheels.length:0",
+      "      const brakeTemp=average('rotorC').toFixed(0)+' °C'",
+      "      const tyrePressure=Math.round(average('pressure')*100)+'%'",
+      "      const frontSlip=(Math.abs(s.frontSlip||0)*180/Math.PI).toFixed(1)+'°'",
+      "      const rearSlip=(Math.abs(s.rearSlip||0)*180/Math.PI).toFixed(1)+'°'",
+      "      const locked=s.racing||s.competing||!!career.active",
+      "      body='<div class=stack><div class=kicker>WORKSHOP &nbsp; / &nbsp; DYNAMICS</div><div class=subhead>Chassis setup</div><div class=detail>Choose a setup for this car. Each preset changes actual suspension response, steering ratio and brake distribution. Sport keeps the original factory calibration.</div>'+",
+      "        choices+stats([['Selected setup',presets[selected].name],['Spring response',presets[selected].spring],['Steering ratio',presets[selected].steering],['Brake balance',presets[selected].bias]])+",
+      "        (locked?'<div class=detail>Setup changes are locked during races, time trials and active career missions. Choose your setup before the start.</div>':'')+",
+      "        '<div class=kicker>LAST PHYSICS SAMPLE</div>'+stats([['Lateral acceleration',(Math.abs(s.ay||0)/9.81).toFixed(2)+' G'],['Front / rear slip',frontSlip+' / '+rearSlip],['Average brake disc',brakeTemp],['Average tyre pressure',tyrePressure],['ABS / TCS',Math.round((s.abs||0)*100)+'% / '+Math.round((s.tcs||0)*100)+'%']])+",
+      "        row('back','Back','left')+'</div>'",
       "      footer=backHint",
       "    }"
     ].join('\n')+'\n';
@@ -304,6 +354,14 @@ if (touchDevice) {
     const actionBlock = [
       "    if(name==='career'){this.go('career');return}",
       "    if(name==='tuning'){this.go('tuning');return}",
+      "    if(name==='handling'){this.go('handling');return}",
+      "    if(name.startsWith('handling-')){",
+      "      const preset=Number(name.slice(9))",
+      "      const result=app.career.setHandling(preset)",
+      "      app.hud.toast(result.reason,2.6)",
+      "      this.build()",
+      "      return",
+      "    }",
       "    if(name==='career-abandon'){app.career.abandon();return}",
       "    if(name.startsWith('mission-')){",
       "      const index=Number(name.slice(8))",
