@@ -36,6 +36,12 @@ export class OnlineRecords {
     this.profileSaved=false;
     this.savingName=false;
     this.profileError='';
+    this.deviceCount=0;
+    this.linkCode='';
+    this.linkExpiresAt=0;
+    this.linkDraft='';
+    this.linkBusy=false;
+    this.linkingDevice=false;
     this.saveProfile();
     const style=document.createElement('style');
     style.textContent='#strada-online-name{display:block;width:100%;min-height:46px;box-sizing:border-box;padding:11px 13px;margin:0 0 10px;border:1px solid #ffffff35;border-radius:7px;background:#101820;color:#fff;font:600 16px system-ui;letter-spacing:.04em}#strada-online-name:focus{outline:2px solid #e8bd62;outline-offset:2px}';
@@ -45,6 +51,9 @@ export class OnlineRecords {
         this.nameDraft=event.target.value;
         this.nameDirty=true;
         this.profileError='';
+      }
+      if(event.target?.id==='strada-link-code'){
+        this.linkDraft=String(event.target.value||'').toUpperCase().replace(/[^A-F0-9-]/g,'').slice(0,39);
       }
     });
   }
@@ -114,6 +123,70 @@ export class OnlineRecords {
     if(reserved)await this.refresh();
     return reserved;
   }
+  async createLinkCode(){
+    if(!this.profileSaved||!this.endpoint)return false;
+    this.linkBusy=true;
+    this.profileError='';
+    this.render();
+    try{
+      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'create_link',playerId:this.profile.id,credential:this.profile.credential})});
+      const data=await response.json();
+      if(!response.ok||!data.ok){
+        if(data.error==='device_limit')throw new Error('device_limit');
+        if(data.error==='profile')throw new Error('profile');
+        throw new Error(data.error||'network');
+      }
+      this.linkCode=String(data.code||'');
+      this.linkExpiresAt=Number(data.expiresAt)||0;
+      this.deviceCount=Number(data.deviceCount)||this.deviceCount;
+      this.app.hud.toast('DEVICE LINK CODE CREATED · VALID 15 MINUTES',3);
+    }catch(error){
+      this.profileError=error.message==='device_limit'?'This driver profile already has the maximum of five linked devices.':error.message==='profile'?'This device is not authorized for this driver profile. Re-save or link the profile first.':'Could not create a device-link code. Check your connection.';
+      this.app.hud.toast(this.profileError,3);
+    }finally{this.linkBusy=false;this.render()}
+    return !!this.linkCode;
+  }
+  async linkThisDevice(){
+    const field=this.app.menu.root.querySelector('#strada-link-code');
+    const code=String(field?.value??this.linkDraft).toUpperCase().replace(/[^A-F0-9]/g,'');
+    if(!/^[A-F0-9]{32}$/.test(code)){
+      this.profileError='Enter the complete 32-character device-link code.';
+      this.render();
+      return false;
+    }
+    this.linkingDevice=true;
+    this.profileError='Linking this device to your driver passport…';
+    this.render();
+    const credential=makeCredential();
+    let linked=false;
+    try{
+      const response=await fetch(this.endpoint,{method:'POST',credentials:'omit',cache:'no-store',headers:{'content-type':'application/json'},body:JSON.stringify({action:'link_device',code,credential})});
+      const data=await response.json();
+      if(!response.ok||!data.ok){
+        if(data.error==='link_expired')throw new Error('link_expired');
+        if(data.error==='device_limit')throw new Error('device_limit');
+        if(data.error==='link_code')throw new Error('link_code');
+        throw new Error(data.error||'network');
+      }
+      this.profile={id:String(data.profile.playerId),credential,name:cleanName(data.profile.name)||'Driver'};
+      this.nameDraft=this.profile.name;
+      this.nameDirty=false;
+      this.profileSaved=true;
+      this.deviceCount=Number(data.profile.deviceCount)||1;
+      this.linkDraft='';
+      this.linkCode='';
+      this.linkExpiresAt=0;
+      this.profileError='';
+      this.saveProfile();
+      this.app.hud.toast('DRIVER PASSPORT LINKED · '+this.profile.name,3);
+      linked=true;
+    }catch(error){
+      this.profileError=error.message==='link_expired'?'This device-link code has expired. Generate a new one on your linked device.':error.message==='device_limit'?'This driver profile already has the maximum of five linked devices.':error.message==='link_code'?'That code is invalid or has already been used.':'Could not link this device. Check your connection and try again.';
+      this.app.hud.toast(this.profileError,3.2);
+    }finally{this.linkingDevice=false;this.render()}
+    if(linked)await this.refresh();
+    return linked;
+  }
   selectMode(mode){
     if(!modes.includes(mode))return;
     this.mode=mode;
@@ -152,6 +225,7 @@ export class OnlineRecords {
       this.total=Number(data.total)||0;
       if(data.profile){
         this.profileSaved=!!data.profile.reserved;
+        this.deviceCount=Number(data.profile.deviceCount)||0;
         if(!this.nameDirty&&typeof data.profile.name==='string'){
           this.profile.name=cleanName(data.profile.name)||this.profile.name;
           this.nameDraft=this.profile.name;
@@ -220,7 +294,9 @@ export class OnlineRecords {
       mode:this.mode,sector:this.sector,loading:this.loading,
       entries:this.entries,mine:this.mine,total:this.total,error:this.error,
       name:this.nameDraft,profileSaved:this.profileSaved,savingName:this.savingName,
-      profileError:this.profileError,world:worldId
+      profileError:this.profileError,deviceCount:this.deviceCount,
+      linkCode:this.linkCode,linkExpiresAt:this.linkExpiresAt,linkDraft:this.linkDraft,
+      linkBusy:this.linkBusy,linkingDevice:this.linkingDevice,world:worldId
     };
   }
 }

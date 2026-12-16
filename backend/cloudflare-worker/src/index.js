@@ -18,6 +18,12 @@ const normalizeCallsign = (value) => typeof value === 'string'
   : '';
 const validCallsign = (value) => /^[A-Za-z0-9][A-Za-z0-9 _.-]{1,15}$/.test(value);
 const validCredential = (value) => typeof value === 'string' && /^[a-f0-9]{64}$/.test(value);
+const normalizeLinkCode = (value) => typeof value === 'string' ? value.toUpperCase().replace(/[^A-F0-9]/g, '') : '';
+const makeLinkCode = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(16));
+  const hex = Array.from(bytes, value => value.toString(16).padStart(2, '0')).join('').toUpperCase();
+  return hex.match(/.{1,4}/g).join('-');
+};
 
 function setupFrom(value) {
   if (!value || typeof value !== "object") return null;
@@ -336,7 +342,25 @@ export class OnlineLeaderboard {
             value TEXT NOT NULL
           )
         `);
+        this.state.storage.sql.exec(`
+          CREATE TABLE IF NOT EXISTS profile_devices (
+            player_id TEXT NOT NULL,
+            credential_hash TEXT NOT NULL,
+            created_at INTEGER NOT NULL,
+            last_seen INTEGER NOT NULL,
+            PRIMARY KEY (player_id, credential_hash)
+          )
+        `);
+        this.state.storage.sql.exec(`
+          CREATE TABLE IF NOT EXISTS profile_link_codes (
+            code_hash TEXT PRIMARY KEY,
+            player_id TEXT NOT NULL,
+            expires_at INTEGER NOT NULL,
+            created_at INTEGER NOT NULL
+          )
+        `);
         this.migrateLegacyProfiles();
+        this.migrateProfileDevices();
       });
     }
     await this.ready;
@@ -387,6 +411,23 @@ export class OnlineLeaderboard {
     this.state.storage.sql.exec(
       'INSERT OR REPLACE INTO leaderboard_meta (key, value) VALUES (?, ?)',
       'unique_callsigns_v1', String(now)
+    );
+  }
+
+  migrateProfileDevices() {
+    const migration = this.state.storage.sql.exec(
+      'SELECT value FROM leaderboard_meta WHERE key = ?', 'profile_devices_v1'
+    ).toArray()[0];
+    if (migration) return;
+    const now = Date.now();
+    this.state.storage.sql.exec(
+      `INSERT OR IGNORE INTO profile_devices (player_id, credential_hash, created_at, last_seen)
+       SELECT player_id, credential_hash, created_at, updated_at FROM driver_profiles
+       WHERE credential_hash IS NOT NULL AND credential_hash != ''`
+    );
+    this.state.storage.sql.exec(
+      'INSERT OR REPLACE INTO leaderboard_meta (key, value) VALUES (?, ?)',
+      'profile_devices_v1', String(now)
     );
   }
 
@@ -447,9 +488,12 @@ export class OnlineLeaderboard {
     const profile = /^[a-f0-9-]{36}$/.test(playerId) ? this.state.storage.sql.exec(
       'SELECT name, credential_hash FROM driver_profiles WHERE player_id = ? LIMIT 1', playerId
     ).toArray()[0] || null : null;
+    const deviceCount = profile ? Number(this.state.storage.sql.exec(
+      'SELECT COUNT(*) AS n FROM profile_devices WHERE player_id = ?', playerId
+    ).toArray()[0].n) : 0;
     return json({
       ok: true, mode, world, sector,
-      profile: profile ? { name: profile.name, reserved: !!profile.credential_hash } : null,
+      profile: profile ? { name: profile.name, reserved: !!profile.credential_hash, deviceCount, maxDevices: 5 } : null,
       entries: rows.map((row, index) => ({
         rank: index + 1, name: row.name, score: row.score,
         time: row.time, updatedAt: row.updated_at,
@@ -468,8 +512,10 @@ export class OnlineLeaderboard {
   async saveRecord(request) {
     let body;
     try { body = await request.json(); } catch { return json({ error: "request" }, 400); }
-    const params = this.boardParams(new URL(request.url), body);
     if (body?.action === "profile") return this.saveProfile(body);
+    if (body?.action === "create_link") return this.createLink(body);
+    if (body?.action === "link_device") return this.linkDevice(body);
+    const params = this.boardParams(new URL(request.url), body);
     const playerId = String(body?.playerId || "");
     const credential = body?.credential;
     const score = body?.score;
@@ -482,9 +528,17 @@ export class OnlineLeaderboard {
     if (params.mode === "rush" && (score < 1 || time < 60)) return json({ error: "record" }, 400);
     if (params.mode !== "rush" && score !== 0) return json({ error: "record" }, 400);
     const profile = this.state.storage.sql.exec(
-      "SELECT name, credential_hash FROM driver_profiles WHERE player_id = ? LIMIT 1", playerId
+      "SELECT name FROM driver_profiles WHERE player_id = ? LIMIT 1", playerId
     ).toArray()[0];
-    if (!profile || profile.credential_hash !== await digest(credential)) return json({ error: "profile" }, 403);
+    const device = this.state.storage.sql.exec(
+      'SELECT credential_hash FROM profile_devices WHERE player_id = ? AND credential_hash = ? LIMIT 1',
+      playerId, await digest(credential)
+    ).toArray()[0];
+    if (!profile || !device) return json({ error: "profile" }, 403);
+    this.state.storage.sql.exec(
+      'UPDATE profile_devices SET last_seen = ? WHERE player_id = ? AND credential_hash = ?',
+      Date.now(), playerId, device.credential_hash
+    );
     const name = profile.name;
     const { mode, world, sector } = params;
     const existing = this.state.storage.sql.exec(
@@ -517,7 +571,11 @@ export class OnlineLeaderboard {
     const existing = this.state.storage.sql.exec(
       'SELECT name, name_key, credential_hash FROM driver_profiles WHERE player_id = ? LIMIT 1', playerId
     ).toArray()[0] || null;
-    if (existing?.credential_hash && existing.credential_hash !== credentialHash) {
+    const knownDevice = this.state.storage.sql.exec(
+      'SELECT credential_hash FROM profile_devices WHERE player_id = ? AND credential_hash = ? LIMIT 1',
+      playerId, credentialHash
+    ).toArray()[0];
+    if (existing?.credential_hash && existing.credential_hash !== credentialHash && !knownDevice) {
       return json({ error: 'profile' }, 403);
     }
     const nameKey = name.toLowerCase();
@@ -546,7 +604,56 @@ export class OnlineLeaderboard {
       }
       throw error;
     }
+    this.state.storage.sql.exec(
+      'INSERT OR IGNORE INTO profile_devices (player_id, credential_hash, created_at, last_seen) VALUES (?, ?, ?, ?)',
+      playerId, credentialHash, now, now
+    );
     this.state.storage.sql.exec('UPDATE global_records SET name = ? WHERE player_id = ?', name, playerId);
-    return json({ ok: true, profile: { name, reserved: true } });
+    const deviceCount = Number(this.state.storage.sql.exec(
+      'SELECT COUNT(*) AS n FROM profile_devices WHERE player_id = ?', playerId
+    ).toArray()[0].n);
+    return json({ ok: true, profile: { playerId, name, reserved: true, deviceCount, maxDevices: 5 } });
+  }
+
+  async createLink(body) {
+    const playerId = String(body?.playerId || '');
+    const credential = body?.credential;
+    if (!/^[a-f0-9-]{36}$/.test(playerId) || !validCredential(credential)) return json({ error: 'profile' }, 400);
+    const credentialHash = await digest(credential);
+    const profile = this.state.storage.sql.exec('SELECT name FROM driver_profiles WHERE player_id = ? LIMIT 1', playerId).toArray()[0];
+    const device = this.state.storage.sql.exec('SELECT credential_hash FROM profile_devices WHERE player_id = ? AND credential_hash = ? LIMIT 1', playerId, credentialHash).toArray()[0];
+    if (!profile || !device) return json({ error: 'profile' }, 403);
+    const now = Date.now();
+    this.state.storage.sql.exec('DELETE FROM profile_link_codes WHERE expires_at <= ?', now);
+    const count = Number(this.state.storage.sql.exec('SELECT COUNT(*) AS n FROM profile_devices WHERE player_id = ?', playerId).toArray()[0].n);
+    if (count >= 5) return json({ error: 'device_limit', deviceCount: count, maxDevices: 5 }, 409);
+    this.state.storage.sql.exec('DELETE FROM profile_link_codes WHERE player_id = ?', playerId);
+    const code = makeLinkCode();
+    const codeHash = await digest(normalizeLinkCode(code));
+    const expiresAt = now + 15 * 60 * 1000;
+    this.state.storage.sql.exec('INSERT INTO profile_link_codes (code_hash, player_id, expires_at, created_at) VALUES (?, ?, ?, ?)', codeHash, playerId, expiresAt, now);
+    return json({ ok: true, code, expiresAt, deviceCount: count, maxDevices: 5 });
+  }
+
+  async linkDevice(body) {
+    const code = normalizeLinkCode(body?.code);
+    const credential = body?.credential;
+    if (!/^[A-F0-9]{32}$/.test(code) || !validCredential(credential)) return json({ error: 'link_code' }, 400);
+    const codeHash = await digest(code);
+    const now = Date.now();
+    const link = this.state.storage.sql.exec('SELECT player_id, expires_at FROM profile_link_codes WHERE code_hash = ? LIMIT 1', codeHash).toArray()[0];
+    if (!link) return json({ error: 'link_code' }, 404);
+    if (Number(link.expires_at) <= now) {
+      this.state.storage.sql.exec('DELETE FROM profile_link_codes WHERE code_hash = ?', codeHash);
+      return json({ error: 'link_expired' }, 410);
+    }
+    const profile = this.state.storage.sql.exec('SELECT name FROM driver_profiles WHERE player_id = ? LIMIT 1', link.player_id).toArray()[0];
+    if (!profile) return json({ error: 'profile' }, 404);
+    const count = Number(this.state.storage.sql.exec('SELECT COUNT(*) AS n FROM profile_devices WHERE player_id = ?', link.player_id).toArray()[0].n);
+    if (count >= 5) return json({ error: 'device_limit', deviceCount: count, maxDevices: 5 }, 409);
+    const credentialHash = await digest(credential);
+    this.state.storage.sql.exec('INSERT OR IGNORE INTO profile_devices (player_id, credential_hash, created_at, last_seen) VALUES (?, ?, ?, ?)', link.player_id, credentialHash, now, now);
+    this.state.storage.sql.exec('DELETE FROM profile_link_codes WHERE code_hash = ?', codeHash);
+    return json({ ok: true, profile: { playerId: link.player_id, name: profile.name, reserved: true, deviceCount: count + 1, maxDevices: 5 } });
   }
 }
