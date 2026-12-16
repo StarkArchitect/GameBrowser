@@ -1055,7 +1055,7 @@ console.log('Connected the original Private Drive client to the optional hosted 
     "        row('back','Back','left')+'</div>'",
     "      footer=backHint",
     "    }"
-  ].join('\\n')+'\\n';
+  ].join('\n')+'\n';
   if(!updated.includes("if(this.page==='controller'){")){
     replace("    if(this.page==='photo'){\n",controllerPage+"    if(this.page==='photo'){\n",'controller diagnostics page');
   }
@@ -1063,7 +1063,7 @@ console.log('Connected the original Private Drive client to the optional hosted 
     "    if(name==='controller'){this.go('controller');return}",
     "    if(name==='controller-deadzone'){const values=[.05,.08,.10,.14,.18];const current=Number(p.padDeadzone??.10);let index=values.reduce((best,value,i)=>Math.abs(value-current)<Math.abs(values[best]-current)?i:best,0);p.padDeadzone=values[(index+1)%values.length];app.save();this.build();app.hud.toast('STEERING DEADZONE · '+Math.round(p.padDeadzone*100)+'%',1.8);return}",
     "    if(name==='controller-test-vibration'){const ok=await app.input.testVibration();app.hud.toast(ok?'VIBRATION TEST SENT':'Vibration is not exposed by this browser/controller.',2.5);return}"
-  ].join('\\n')+'\\n';
+  ].join('\n')+'\n';
   if(!updated.includes("if(name==='controller-test-vibration')")){
     replace("    if(name==='select'){\n",actions+"    if(name==='select'){\n",'controller actions');
   }
