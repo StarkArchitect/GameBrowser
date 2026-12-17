@@ -1771,7 +1771,7 @@ export function createBranchSigns(){
   return root
 }
 `;
-  write('src/branch-network.js',moduleSource);
+  write(path.join(root,'src/branch-network.js'),moduleSource);
 }
 
 /* Build both side carriageways into the same streamed road chunks as STRADA. */
