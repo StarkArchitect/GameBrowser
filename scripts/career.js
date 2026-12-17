@@ -51,12 +51,15 @@ export class Career {
           weight:finite(u.weight,0,3),gearbox:finite(u.gearbox,0,3)
         };
       }
-      const handling={},compounds={};
+      const handling={},compounds={},engineering={};
+      const setting=value=>Number.isInteger(value)&&value>=0&&value<=4?value:2;
       for(let i=0;i<lineup.length;i++){
         const value=raw.handling?.[i];
         handling[i]=Number.isInteger(value)&&value>=0&&value<=2?value:1;
         const compound=raw.compounds?.[i];
         compounds[i]=Number.isInteger(compound)&&compound>=0&&compound<=3?compound:1;
+        const e=raw.engineering?.[i]||{};
+        engineering[i]={finalDrive:setting(e.finalDrive),brakeBias:setting(e.brakeBias),steeringResponse:setting(e.steeringResponse)};
       }
       const savedWorldSprints=Array.isArray(raw.sprintsByWorld?.[worldId])?raw.sprintsByWorld[worldId]:(worldId==='passo'&&Array.isArray(raw.sprints)?raw.sprints:[]);
       return {
@@ -66,11 +69,12 @@ export class Career {
         upgrades,
         handling,
         compounds,
+        engineering,
         sprints:Array.from({length:sprintEvents.length},(_,i)=>({best:finite(savedWorldSprints[i]?.best,0,99999),medals:finite(savedWorldSprints[i]?.medals,0,3),cleared:!!savedWorldSprints[i]?.cleared})),
         sprintsByWorld:raw.sprintsByWorld&&typeof raw.sprintsByWorld==='object'?raw.sprintsByWorld:{}
       };
     }catch{
-      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),handling:Object.fromEntries(lineup.map((_,i)=>[i,1])),compounds:Object.fromEntries(lineup.map((_,i)=>[i,1])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
+      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),handling:Object.fromEntries(lineup.map((_,i)=>[i,1])),compounds:Object.fromEntries(lineup.map((_,i)=>[i,1])),engineering:Object.fromEntries(lineup.map((_,i)=>[i,{finalDrive:2,brakeBias:2,steeringResponse:2}])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
     }
   }
   save(){
@@ -88,6 +92,49 @@ export class Career {
     this.app.state.tuning={...this.upgrades(car)};
     this.app.state.handling=this.handlingPreset(car);
     this.app.state.tyreCompound=this.compound(car);
+    const e=this.engineeringSetup(car);
+    this.app.state.engineering={finalDrive:[.92,.96,1,1.04,1.08][e.finalDrive],brakeBias:[-.02,-.01,0,.01,.02][e.brakeBias],steeringResponse:[.94,.97,1,1.03,1.06][e.steeringResponse]};
+  }
+  engineeringSetup(car=this.app.state.carId){
+    const value=this.data.engineering?.[car]||{};
+    const safe=v=>Number.isInteger(v)&&v>=0&&v<=4?v:2;
+    return {finalDrive:safe(value.finalDrive),brakeBias:safe(value.brakeBias),steeringResponse:safe(value.steeringResponse)};
+  }
+  engineeringLockReason(){
+    const s=this.app.state;
+    if(this.active)return 'Finish or abandon the active career mission before changing race engineering.';
+    if(s.racing||s.competing)return 'Race engineering is locked during races and timed events.';
+    if(s.pair)return 'Race engineering cannot be changed during a Private Drive.';
+    if(this.app.rush?.active)return 'Finish the Rush Hour challenge before changing race engineering.';
+    if(Math.abs(s.vel)>.35)return 'Bring the car to a complete stop before changing race engineering.';
+    return '';
+  }
+  setEngineering(field,step=1){
+    const fields=['finalDrive','brakeBias','steeringResponse'];
+    if(!fields.includes(field))return {ok:false,reason:'Unknown race-engineering control.'};
+    const locked=this.engineeringLockReason();
+    if(locked)return {ok:false,reason:locked};
+    const car=this.app.state.carId;
+    const current=this.engineeringSetup(car);
+    current[field]=(current[field]+(step<0?-1:1)+5)%5;
+    this.data.engineering=this.data.engineering||Object.fromEntries(lineup.map((_,i)=>[i,{finalDrive:2,brakeBias:2,steeringResponse:2}]));
+    this.data.engineering[car]=current;
+    this.save();this.applyToState();this.app.invalidate();
+    const names={finalDrive:['Long +8%','Long +4%','Factory','Short +4%','Short +8%'],brakeBias:['2% rearward','1% rearward','Factory','1% frontward','2% frontward'],steeringResponse:['−6%','−3%','Factory','+3%','+6%']};
+    return {ok:true,reason:names[field][current[field]]+' '+(field==='finalDrive'?'final drive':field==='brakeBias'?'brake bias':'steering response')+' applied to '+lineup[car].name+'.'};
+  }
+  setEngineeringPreset(name){
+    const presets={factory:{finalDrive:2,brakeBias:2,steeringResponse:2},sprint:{finalDrive:3,brakeBias:2,steeringResponse:3},mountain:{finalDrive:4,brakeBias:1,steeringResponse:4},highSpeed:{finalDrive:0,brakeBias:3,steeringResponse:1}};
+    const preset=presets[name];
+    if(!preset)return {ok:false,reason:'Unknown race-engineering preset.'};
+    const locked=this.engineeringLockReason();
+    if(locked)return {ok:false,reason:locked};
+    const car=this.app.state.carId;
+    this.data.engineering=this.data.engineering||Object.fromEntries(lineup.map((_,i)=>[i,{finalDrive:2,brakeBias:2,steeringResponse:2}]));
+    this.data.engineering[car]={...preset};
+    this.save();this.applyToState();this.app.invalidate();
+    const labels={factory:'Factory baseline',sprint:'Sprint setup',mountain:'Mountain setup',highSpeed:'High-speed setup'};
+    return {ok:true,reason:labels[name]+' applied to '+lineup[car].name+'.'};
   }
   compound(car=this.app.state.carId){
     const value=this.data.compounds?.[car];

@@ -1325,3 +1325,89 @@ console.log('Applied STRADA v1.16.0 fuel consumption, changing fuel mass, dashbo
 
 
 console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sprints, custom races and route worlds.');
+
+
+/* STRADA v1.17.0 — RACE ENGINEER / PER-CAR SETUP */
+{
+  const {file,content}=read('src/chassis.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not apply Race Engineer physics: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("  const gearSpeed=n=>gears[n-1]*gearScale\n",
+    "  const finalDrive=Math.max(.92,Math.min(1.08,s.engineering?.finalDrive??1))\n  const gearSpeed=n=>gears[n-1]*gearScale/finalDrive\n",
+    'final-drive ratio in shift logic');
+  replace("  const coupledSpeed=cfg.gears[max(0,s.gear-1)]*speedFactor/3.6\n",
+    "  const finalDrive=Math.max(.92,Math.min(1.08,s.engineering?.finalDrive??1))\n  const coupledSpeed=cfg.gears[max(0,s.gear-1)]*speedFactor/finalDrive/3.6\n",
+    'final-drive ratio in wheel torque');
+  replace("smooth(s.car.speed*speedFactor+2,s.car.speed*speedFactor-5,s.kmh)",
+    "smooth(s.car.speed*speedFactor/finalDrive+2,s.car.speed*speedFactor/finalDrive-5,s.kmh)",
+    'final-drive engine speed limit');
+  replace("const drag=power/(s.car.speed*speedFactor/3.6)**3*speed*speed*.89",
+    "const drag=power/(s.car.speed*speedFactor/finalDrive/3.6)**3*speed*speed*.89",
+    'final-drive aerodynamic speed balance');
+  replace("const fBias=clamp(mix(cfg.brakes,weightF,.536)+(handling===0?-.012:handling===2?.018:0),.36,.74)",
+    "const fBias=clamp(mix(cfg.brakes,weightF,.536)+(handling===0?-.012:handling===2?.018:0)+(s.engineering?.brakeBias||0),.36,.74)",
+    'adjustable brake bias');
+  replace("const desired=mix(kinematic+slipComp+rateComp,manual,low)",
+    "const desired=clamp(mix(kinematic+slipComp+rateComp,manual,low)*Math.max(.9,Math.min(1.1,s.engineering?.steeringResponse??1)),-steeringLock,steeringLock)",
+    'adjustable steering response');
+  replace("s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed*(1+.025*(s.tuning?.gearbox||0))/3.6))",
+    "s.vel=clamp(nextU,min(-12.1,u),max(u,car.speed*(1+.025*(s.tuning?.gearbox||0))/Math.max(.92,Math.min(1.08,s.engineering?.finalDrive??1))/3.6))",
+    'final-drive top-speed ceiling');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add Race Engineer menu: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("handling:'Chassis setup',careerFinish:'Mission result'",
+    "handling:'Chassis setup',engineering:'Race engineer',careerFinish:'Mission result'",
+    'Race Engineer page title');
+  replace("+row('handling','Chassis setup','sliders')+row('back','Back','left')",
+    "+row('handling','Chassis setup','sliders')+row('engineering','Race engineer setup','sliders')+row('back','Back','left')",
+    'open Race Engineer from performance tuning');
+  const page=[
+    "    if(this.page==='engineering'){",
+    "      const career=this.app.career",
+    "      const setup=career.engineeringSetup(s.carId)",
+    "      const locked=career.engineeringLockReason()",
+    "      const finalLabels=['Long +8%','Long +4%','Factory','Short +4%','Short +8%']",
+    "      const brakeLabels=['2% rearward','1% rearward','Factory','1% frontward','2% frontward']",
+    "      const steeringLabels=['−6%','−3%','Factory','+3%','+6%']",
+    "      const presets=[",
+    "        {key:'factory',name:'Factory',value:{finalDrive:2,brakeBias:2,steeringResponse:2}},",
+    "        {key:'sprint',name:'Sprint',value:{finalDrive:3,brakeBias:2,steeringResponse:3}},",
+    "        {key:'mountain',name:'Mountain',value:{finalDrive:4,brakeBias:1,steeringResponse:4}},",
+    "        {key:'highSpeed',name:'High speed',value:{finalDrive:0,brakeBias:3,steeringResponse:1}}",
+    "      ]",
+    "      const activePreset=presets.find(v=>v.value.finalDrive===setup.finalDrive&&v.value.brakeBias===setup.brakeBias&&v.value.steeringResponse===setup.steeringResponse)",
+    "      const presetRows=presets.map((v,i)=>row('engineer-preset-'+v.key,v.name,'#'+String(i+1).padStart(2,'0'),activePreset===v?'ACTIVE':'APPLY')).join('')",
+    "      body='<div class=stack><div class=kicker>WORKSHOP &nbsp; / &nbsp; '+car.name.toUpperCase()+'</div><div class=subhead>Race engineer</div><div class=detail>Adjust the final drive for acceleration or top speed, move brake bias between the axles, and tune steering response. Settings are saved separately for each car. Tap a setting to cycle it; use controller left/right for finer selection.</div>'+",
+    "        row('engineer-finalDrive','Final drive','#01',finalLabels[setup.finalDrive])+row('engineer-brakeBias','Brake bias','#02',brakeLabels[setup.brakeBias])+row('engineer-steeringResponse','Steering response','#03',steeringLabels[setup.steeringResponse])+",
+    "        '<div class=kicker>QUICK SETUPS</div>'+presetRows+",
+    "        stats([['Final-drive multiplier',[.92,.96,1,1.04,1.08][setup.finalDrive].toFixed(2)+'×'],['Brake-bias trim',([−2,−1,0,1,2][setup.brakeBias]>0?'+':'')+([−2,−1,0,1,2][setup.brakeBias])+'% front'],['Steering response',Math.round(([.94,.97,1,1.03,1.06][setup.steeringResponse]-1)*100)+'%']])+",
+    "        (locked?'<div class=detail>'+locked+'</div>':'<div class=detail>Factory is the unchanged baseline. Changes take effect immediately in free drive and are retained for this car.</div>')+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join('\\n')+'\\n';
+  replace("    if(this.page==='handling'){",page+"    if(this.page==='handling'){",'Race Engineer setup page');
+  replace("else if(this.page==='race')this.act('set-difficulty',right?1:-1)",
+    "else if(this.page==='race')this.act('set-difficulty',right?1:-1)\n      else if(this.page==='engineering'&&this.items[this.index]?.dataset.action?.startsWith('engineer-'))this.act(this.items[this.index].dataset.action,right?1:-1)",
+    'controller D-pad adjustment');
+  replace("    if(name==='handling'){this.go('handling');return}",
+    "    if(name==='engineering'){this.go('engineering');return}\n    if(name.startsWith('engineer-')){\n      const key=name.slice(9)\n      const result=key.startsWith('preset-')?app.career.setEngineeringPreset(key.slice(7)):app.career.setEngineering(key,step)\n      app.hud.toast(result.reason,2.6)\n      this.build()\n      return\n    }\n    if(name==='handling'){this.go('handling');return}",
+    'Race Engineer actions');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  const needle="tag.textContent = 'STRADA · v1.16.0';";
+  if(!content.includes(needle))throw new Error('Could not find current STRADA build tag.');
+  write(file,content.replace(needle,"tag.textContent = 'STRADA · v1.17.0';"));
+}
+console.log('Applied STRADA v1.17.0 Race Engineer: per-car final drive, brake bias, steering response and controller-adjustable presets.');
