@@ -51,10 +51,12 @@ export class Career {
           weight:finite(u.weight,0,3),gearbox:finite(u.gearbox,0,3)
         };
       }
-      const handling={};
+      const handling={},compounds={};
       for(let i=0;i<lineup.length;i++){
         const value=raw.handling?.[i];
         handling[i]=Number.isInteger(value)&&value>=0&&value<=2?value:1;
+        const compound=raw.compounds?.[i];
+        compounds[i]=Number.isInteger(compound)&&compound>=0&&compound<=3?compound:1;
       }
       const savedWorldSprints=Array.isArray(raw.sprintsByWorld?.[worldId])?raw.sprintsByWorld[worldId]:(worldId==='passo'&&Array.isArray(raw.sprints)?raw.sprints:[]);
       return {
@@ -63,11 +65,12 @@ export class Career {
         completed:Array.isArray(raw.completed)?[...new Set(raw.completed.filter(n=>Number.isInteger(n)&&n>=0&&n<careerMissions.length))]:[],
         upgrades,
         handling,
+        compounds,
         sprints:Array.from({length:sprintEvents.length},(_,i)=>({best:finite(savedWorldSprints[i]?.best,0,99999),medals:finite(savedWorldSprints[i]?.medals,0,3),cleared:!!savedWorldSprints[i]?.cleared})),
         sprintsByWorld:raw.sprintsByWorld&&typeof raw.sprintsByWorld==='object'?raw.sprintsByWorld:{}
       };
     }catch{
-      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),handling:Object.fromEntries(lineup.map((_,i)=>[i,1])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
+      return {credits:0,xp:0,completed:[],upgrades:Object.fromEntries(lineup.map((_,i)=>[i,emptyUpgrades()])),handling:Object.fromEntries(lineup.map((_,i)=>[i,1])),compounds:Object.fromEntries(lineup.map((_,i)=>[i,1])),sprints:Array.from({length:sprintEvents.length},()=>({best:0,medals:0,cleared:false}))};
     }
   }
   save(){
@@ -84,6 +87,21 @@ export class Career {
     const car=this.app.state.carId;
     this.app.state.tuning={...this.upgrades(car)};
     this.app.state.handling=this.handlingPreset(car);
+    this.app.state.tyreCompound=this.compound(car);
+  }
+  compound(car=this.app.state.carId){
+    const value=this.data.compounds?.[car];
+    return Number.isInteger(value)&&value>=0&&value<=3?value:1;
+  }
+  setCompound(compound){
+    if(!Number.isInteger(compound)||compound<0||compound>3)return {ok:false,reason:'Unknown tyre compound.'};
+    if(this.active||this.app.state.racing||this.app.state.competing||this.app.state.pair||this.app.rush?.active)return {ok:false,reason:'Tyre compounds can only be changed in free drive, outside active events or private drives.'};
+    const car=this.app.state.carId;
+    this.data.compounds=this.data.compounds||Object.fromEntries(lineup.map((_,i)=>[i,1]));
+    this.data.compounds[car]=compound;
+    this.save();this.applyToState();this.app.invalidate();
+    const names=['Road','Sport','Track','Wet'];
+    return {ok:true,reason:names[compound]+' compound fitted to '+lineup[car].name+'.'};
   }
   handlingPreset(car=this.app.state.carId){
     const value=this.data.handling?.[car];
