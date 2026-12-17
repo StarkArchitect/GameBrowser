@@ -1207,8 +1207,8 @@ console.log('Applied STRADA v1.15.0 tyre compounds, wear physics and pit service
     if(!updated.includes(needle))throw new Error('Could not add fuel system to drive.js: '+label);
     updated=updated.replace(needle,replacement);
   };
-  replace("Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,",
-    "Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,fuelCapacity:50,fuel:50,fuelUsed:0,fuelDistance:0,fuelLowWarned:false,fuelEmpty:false,",
+  replace("Object.assign(this,{mode,d,rushMode,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,",
+    "Object.assign(this,{mode,d,rushMode,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,fuelCapacity:50,fuel:50,fuelUsed:0,fuelDistance:0,fuelLowWarned:false,fuelEmpty:false,",
     'reset fuel tank for a new run');
   replace("if(this.started)this.runTime+=dt",
     "if(this.started){\n      this.runTime+=dt\n      const throttle=clamp(this.throttle||control.throttle||0,0,1)\n      const rpm=clamp((this.rpm||900)/Math.max(1,this.maxRPM),0,1)\n      const load=clamp(this.driveLoad||0,0,1)\n      const litresPerHour=.35+rpm*1.85+throttle*6.6+load*8.2\n      const used=litresPerHour*dt/3600\n      this.fuel=Math.max(0,this.fuel-used)\n      this.fuelUsed+=used\n      this.fuelDistance+=abs(this.vel)*dt/1000\n      if(!this.fuelLowWarned&&this.fuel<=this.fuelCapacity*.15){this.fuelLowWarned=true;this.event('fuelLow',{fuel:this.fuel,capacity:this.fuelCapacity})}\n      if(this.fuel<=0&&!this.fuelEmpty){this.fuel=0;this.fuelEmpty=true;this.driveLoad=0;this.throttle=0;this.event('fuelEmpty')}\n    }",
