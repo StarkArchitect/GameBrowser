@@ -1646,8 +1646,8 @@ console.log('Applied STRADA v1.19.0: Desert Highway dunes and terrain, warm dese
   const moduleSource=String.raw`import * as T from 'three'
 import {worldStyle,roadPoint,heading,grade,bank,smooth} from './route.js'
 
-export const BRANCH_START=8000
-export const BRANCH_END=12600
+export const BRANCH_START=4000
+export const BRANCH_END=8600
 export const BRANCH_RAMP=450
 export const BRANCH_OFFSET=22
 export const BRANCH_HALF=4.585
@@ -1742,7 +1742,7 @@ export function createBranchSigns(){
   const root=new T.Group()
   root.name='Desert Highway · three-way direction gantry'
   if(worldStyle!=='desert')return root
-  const d=7550,p=roadPoint(d,0)
+  const d=3550,p=roadPoint(d,0)
   root.position.copy(p)
   root.rotation.y=-heading(d)
   const steel=new T.MeshStandardMaterial({color:0x727c80,metalness:.72,roughness:.38})
