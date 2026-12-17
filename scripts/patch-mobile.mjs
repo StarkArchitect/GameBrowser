@@ -2151,3 +2151,25 @@ console.log('Applied STRADA v1.20.3: explicitly bind renderer worldStyle and bra
   write(file,updated);
 }
 console.log('Applied STRADA v1.21.0: saved Light / Normal / Heavy traffic density controls. Normal preserves original traffic spacing; route geometry and existing road systems are untouched.');
+
+
+/* STRADA v1.21.1 — RUSH CHALLENGE GUARD
+   Keep the dedicated Rush traffic stream intact while its challenge is active. */
+{
+  const {file,content}=read('src/settings.js');
+  let updated=content;
+  const needle="  if(key==='cinematic'&&app.reducedMotion.matches)return 'Reduced motion'\n";
+  if(!updated.includes(needle))throw new Error('Could not guard traffic settings during Rush Hour.');
+  updated=updated.replace(needle,"  if(app.rush?.active&&['traffic','trafficDensity'].includes(key))return 'Rush Hour Challenge'\n"+needle);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.21.0';";
+  const newTag="tag.textContent = 'STRADA · v1.21.1';";
+  if(!updated.includes(oldTag))throw new Error('Could not bump STRADA version label for Rush guard.');
+  updated=updated.replace(oldTag,newTag);
+  write(file,updated);
+}
+console.log('Applied STRADA v1.21.1: lock traffic density and traffic enablement while Rush Hour Survival is active.');
