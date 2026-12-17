@@ -1480,8 +1480,8 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
   replace("export let worldId='passo',worldName='Passo Sera';",
     "export let worldId='passo',worldName='Passo Sera',worldStyle='alpine';",
     'export active world style');
-  replace("   worldName=profile.name;\n   finishName=profile.finish;\n   sections=profile.sections;",
-    "   worldName=profile.name;\n   finishName=profile.finish;\n   worldStyle=profile.style||'alpine';\n   sections=profile.sections;",
+  replace("  worldName=profile.name;\n  finishName=profile.finish;\n  sections=profile.sections;",
+    "  worldName=profile.name;\n  finishName=profile.finish;\n  worldStyle=profile.style||'alpine';\n  sections=profile.sections;",
     'apply world style');
   replace("   forests=profile.forests;\n   worldSeed=profile.seed;",
     "   forests=profile.forests;\n   bridges=profile.bridges??originalBridges;\n   tunnels=profile.tunnels??originalTunnels;\n   creeks=profile.creeks??originalCreeks;\n   worldSeed=profile.seed;",
