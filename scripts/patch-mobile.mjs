@@ -1368,8 +1368,8 @@ console.log('Applied iPhone mobile tune-ups, career progression, physics tuning,
   replace("handling:'Chassis setup',careerFinish:'Mission result'",
     "handling:'Chassis setup',engineering:'Race engineer',careerFinish:'Mission result'",
     'Race Engineer page title');
-  replace("+row('handling','Chassis setup','sliders')+row('back','Back','left')",
-    "+row('handling','Chassis setup','sliders')+row('engineering','Race engineer setup','sliders')+row('back','Back','left')",
+  replace("row('handling','Chassis setup','sliders')",
+    "row('handling','Chassis setup','sliders')+row('engineering','Race engineer setup','sliders')",
     'open Race Engineer from performance tuning');
   const page=[
     "    if(this.page==='engineering'){",
