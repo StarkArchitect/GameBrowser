@@ -1114,8 +1114,8 @@ console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostic
   replace("const GRAVITY=9.81",
     "const GRAVITY=9.81\nconst compoundDryGrip=[1,1.035,1.085,.96]\nconst compoundWetGrip=[.99,.995,.80,1.15]",
     'compound grip profiles');
-  replace("  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)\\n",
-    "  const compound=Math.max(0,Math.min(3,s.tyreCompound??1))\\n  const compoundGrip=mix(compoundDryGrip[compound],compoundWetGrip[compound],wet)\\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*compoundGrip*(1.274-.221*wet)*(pilot?1.065:1)\\n",
+  replace("  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)\n",
+    "  const compound=Math.max(0,Math.min(3,s.tyreCompound??1))\n  const compoundGrip=mix(compoundDryGrip[compound],compoundWetGrip[compound],wet)\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*compoundGrip*(1.274-.221*wet)*(pilot?1.065:1)\n",
     'apply compound dry and wet grip');
   write(file,updated);
 }
@@ -1175,9 +1175,9 @@ console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostic
     "        stats([['Current compound',profiles[selected].name],['Dry grip',profiles[selected].dry],['Wet grip',profiles[selected].wet],['Expected life',profiles[selected].life]])+'<div class=kicker>LIVE TYRE CONDITION</div>'+stats(tyreStats)+(locked?'<div class=detail>Tyre changes are locked during races, time trials, career events and private drives.</div>':'')+row('back','Back','left')+'</div>'",
     "      footer=backHint",
     "    }"
-  ].join('\\n')+'\\n';
-  replace("    if(this.page==='handling'){\\n",
-    tyreAndPitPages+"    if(this.page==='handling'){\\n",
+  ].join('\n')+'\n';
+  replace("    if(this.page==='handling'){\n",
+    tyreAndPitPages+"    if(this.page==='handling'){\n",
     'insert pit and tyre strategy pages');
 
   const actions=[
@@ -1185,9 +1185,9 @@ console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostic
     "    if(name==='pitServiceNow'){const ok=app.state.serviceTyres();app.hud.toast(ok?'PIT SERVICE COMPLETE · TYRES, BRAKES AND DAMAGE RESTORED':'Stop completely in free drive before servicing.',2.5);this.close();return}",
     "    if(name==='tyre-strategy'){this.go('tyre-strategy');return}",
     "    if(name.startsWith('compound-')){const compound=Number(name.slice(9));const result=app.career.setCompound(compound);app.hud.toast(result.reason,2.5);this.build();return}"
-  ].join('\\n')+'\\n';
-  replace("    if(name==='handling'){this.go('handling');return}\\n",
-    actions+"    if(name==='handling'){this.go('handling');return}\\n",
+  ].join('\n')+'\n';
+  replace("    if(name==='handling'){this.go('handling');return}\n",
+    actions+"    if(name==='handling'){this.go('handling');return}\n",
     'insert tyre and pit actions');
   write(file,updated);
 }
