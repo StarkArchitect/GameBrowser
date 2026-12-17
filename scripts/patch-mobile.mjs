@@ -1643,7 +1643,7 @@ console.log('Applied STRADA v1.19.0: Desert Highway dunes and terrain, warm dese
 
 /* STRADA v1.20.0 — THREE-WAY INTERCHANGE */
 {
-  const moduleSource=String.raw\`import * as T from 'three'
+  const moduleSource=String.raw`import * as T from 'three'
 import {worldStyle,roadPoint,heading,grade,bank,smooth} from './route.js'
 
 export const BRANCH_START=8000
@@ -1770,7 +1770,7 @@ export function createBranchSigns(){
   root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.layers.enable(1)}})
   return root
 }
-\`;
+`;
   write('src/branch-network.js',moduleSource);
 }
 
