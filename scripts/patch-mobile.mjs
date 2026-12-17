@@ -1394,7 +1394,7 @@ console.log('Applied iPhone mobile tune-ups, career progression, physics tuning,
     "        (locked?'<div class=detail>'+locked+'</div>':'<div class=detail>Factory is the unchanged baseline. Changes take effect immediately in free drive and are retained for this car.</div>')+row('back','Back','left')+'</div>'",
     "      footer=backHint",
     "    }"
-  ].join('\\n')+'\\n';
+  ].join('\n')+'\n';
   replace("    if(this.page==='handling'){",page+"    if(this.page==='handling'){",'Race Engineer setup page');
   replace("else if(this.page==='race')this.act('set-difficulty',right?1:-1)",
     "else if(this.page==='race')this.act('set-difficulty',right?1:-1)\n      else if(this.page==='engineering'&&this.items[this.index]?.dataset.action?.startsWith('engineer-'))this.act(this.items[this.index].dataset.action,right?1:-1)",
