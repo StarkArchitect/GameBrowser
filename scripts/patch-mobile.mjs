@@ -2114,9 +2114,9 @@ console.log('Applied STRADA v1.20.3: explicitly bind renderer worldStyle and bra
   const defaultsNeedle="frameLimit:0,traffic:true,hands:true";
   if(!updated.includes(defaultsNeedle))throw new Error('Could not add default traffic density preference.');
   updated=updated.replace(defaultsNeedle,"frameLimit:0,traffic:true,trafficDensity:1,hands:true");
-  const capsNeedle="rival:2,track:tracks.length-1}";
+  const capsNeedle="rival:2,raceField:2,track:tracks.length-1}";
   if(!updated.includes(capsNeedle))throw new Error('Could not add traffic density preference validation.');
-  updated=updated.replace(capsNeedle,"rival:2,trafficDensity:2,track:tracks.length-1}");
+  updated=updated.replace(capsNeedle,"rival:2,raceField:2,trafficDensity:2,track:tracks.length-1}");
   const applyNeedle="    s.trafficEnabled=p.traffic&&!s.racing&&!s.competing&&!s.pair\n    s.updateTraffic(0)";
   const applyReplacement="    const trafficDensityChanged=Number.isFinite(s.trafficDensity)&&s.trafficDensity!==p.trafficDensity\n    s.trafficDensity=p.trafficDensity\n    s.trafficEnabled=p.traffic&&!s.racing&&!s.competing&&!s.pair\n    if(trafficDensityChanged&&s.trafficEnabled)resetTraffic(s,s.d)\n    s.updateTraffic(0)";
   if(!updated.includes(applyNeedle))throw new Error('Could not connect traffic density to the live driving system.');
