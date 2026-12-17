@@ -14,13 +14,15 @@ This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https:/
 - Adds four three-stage performance upgrades per car: engine power, tyre grip, weight reduction and gearbox/top-speed tuning. These modifiers affect the player's actual driving physics; AI opponents remain stock.
 - Adds six standalone 4 km sector sprints across the full route, each with bronze/silver/gold medal thresholds, local personal-best times and first-clear credit/XP rewards.
 - Adds selectable route worlds: the original Passo Sera, Black Pine Rally and Riviera Run. Each uses a different deterministic road layout, elevation profile, terrain noise and forest/village distribution while retaining the original driving physics and scenery pipeline.
-- Adds a small bottom-corner build label (`v1.14.0`) so installed builds can be identified during future updates.
+- Adds a small bottom-corner build label (`v1.15.0`) so installed builds can be identified during future updates.
 - Keeps vehicle tuning and career credits shared between worlds, while storing sector sprint bests and medals separately for each world.
 - Adds a custom road-race creator with 3-, 5- or 6-car grids, Club/Pro AI difficulty and selectable weather conditions.
 - Sector sprints use a dedicated mode and do not overwrite the full-route time-trial ghost or personal best.
 - Restricts tuning purchases during races and time trials, and prevents upgrades while a career mission is active.
 - Adds Rush Hour Survival: a full-route 24 km challenge with 22% denser two-way traffic, clean-overtake scoring, close-pass bonuses, combo multipliers, collision/recovery penalties, finish-time bonuses, medals, and per-world local records. Medal upgrades award career credits and XP.
-- Adds EvoFox One S / Xbox-style gamepad support on iPhone with pairing guidance, live stick/trigger/button diagnostics, adjustable steering deadzone, automatic hiding of touch controls while connected, and a vibration test when the browser exposes the Gamepad vibration API.
+- Adds four tyre compounds (Road, Sport, Track and Wet) with per-wheel tread wear, temperature and pressure affecting grip. Compounds are saved per car. Adds a parked-only Pit Service option in free drive to renew tyres, restore pressure, cool brakes and repair accumulated damage.
+
+Adds EvoFox One S / Xbox-style gamepad support on iPhone with pairing guidance, live stick/trigger/button diagnostics, adjustable steering deadzone, automatic hiding of touch controls while connected, and a vibration test when the browser exposes the Gamepad vibration API.
 
 Adds per-car Road, Sport and Track chassis setups that change suspension response, steering ratio and brake bias, plus a latest-physics snapshot of lateral G, front/rear slip, brake-disc temperature, tyre pressure and ABS/TCS. Sport preserves the previous handling calibration; setup changes are locked during active events.
 
