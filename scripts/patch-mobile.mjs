@@ -1440,3 +1440,199 @@ console.log('Applied STRADA v1.17.0 Race Engineer: per-car final drive, brake bi
   write(file,content.replace(needle,"tag.textContent = 'STRADA · v1.18.0';"));
 }
 console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mobile HUD badge.');
+
+
+/* STRADA v1.19.0 — DESERT HIGHWAY + OCEAN MEGA BRIDGE */
+{
+  const {file,content}=read('src/route.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not build new worlds: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace('export const bridges=[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]',
+    'export let bridges=[[712,1032],[2896,3128],[5896,6080],[8936,9312],[11304,11576],[14104,14456],[17832,18144],[19712,19928],[20600,20976],[22520,22704],[23592,23792]]',
+    'mutable bridge survey');
+  replace('export const tunnels=[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]',
+    'export let tunnels=[[1472,1648],[5352,5512],[7112,7352],[10400,10560],[12912,13128],[14800,14944],[16312,16720],[19040,19144],[21136,21336],[22960,23152]]',
+    'mutable tunnel survey');
+  replace('export const creeks=[[3720,4676],[4968,5264]]',
+    'export let creeks=[[3720,4676],[4968,5264]]',
+    'mutable creek survey');
+  replace('const originalSections=sections,originalTowns=towns,originalForests=forests;',
+    'const originalSections=sections,originalTowns=towns,originalForests=forests,originalBridges=bridges,originalTunnels=tunnels,originalCreeks=creeks;',
+    'preserve original world surveys');
+  replace("name:'Passo Sera',finish:'Punta Stella',seed:0,turning:1,altitude:1,relief:1,rockiness:1,",
+    "name:'Passo Sera',finish:'Punta Stella',seed:0,turning:1,altitude:1,relief:1,rockiness:1,style:'alpine',straight:false,baseHeight:0,bridges:originalBridges,tunnels:originalTunnels,creeks:originalCreeks,",
+    'Passo world metadata');
+  replace("name:'Black Pine Rally',finish:'Pinecrest Summit',seed:0x4a17d3,turning:1.13,altitude:1.16,relief:1.12,rockiness:1.08,",
+    "name:'Black Pine Rally',finish:'Pinecrest Summit',seed:0x4a17d3,turning:1.13,altitude:1.16,relief:1.12,rockiness:1.08,style:'alpine',straight:false,baseHeight:0,",
+    'Black Pine world metadata');
+  replace("name:'Riviera Run',finish:'Porto Sole',seed:0x19bca7,turning:.84,altitude:.78,relief:.76,rockiness:.68,",
+    "name:'Riviera Run',finish:'Porto Sole',seed:0x19bca7,turning:.84,altitude:.78,relief:.76,rockiness:.68,style:'alpine',straight:false,baseHeight:0,",
+    'Riviera world metadata');
+  replace("  }\n};\nexport const worldOptions=Object.freeze([",
+    "  },\n  desert:{\n    name:'Desert Highway',finish:'Mirage Point',seed:0x71d31a,turning:.46,altitude:.025,relief:.13,rockiness:.22,style:'desert',straight:false,baseHeight:6.8,\n    sections:makeSections(['Red Dune Approach','Amber Basin','Canyon Run','Sunburnt Flats','Copper Ridge','Mirage Point']),\n    towns:[],forests:[],bridges:[],tunnels:[],creeks:[]\n  },\n  ocean:{\n    name:'Ocean Mega Bridge',finish:'Blue Horizon',seed:0x2d6f95,turning:.1,altitude:0,relief:.02,rockiness:0,style:'ocean',straight:true,baseHeight:14,\n    sections:makeSections(['Harbour Departure','Open Water','North Span','Deep Blue Crossing','Ocean Approach','Blue Horizon']),\n    towns:[],forests:[],bridges:[],tunnels:[],creeks:[]\n  }\n};\nexport const worldOptions=Object.freeze([",
+    'add desert and ocean world profiles');
+  replace("  {id:'riviera',name:'Riviera Run',description:'A faster, lower coastal route with open slopes and more villages.'}\n]);",
+    "  {id:'riviera',name:'Riviera Run',description:'A faster, lower coastal route with open slopes and more villages.'},\n  {id:'desert',name:'Desert Highway',description:'A warm, winding asphalt highway through rolling dunes and rocky desert.'},\n  {id:'ocean',name:'Ocean Mega Bridge',description:'A long, nearly straight elevated motorway crossing open water on concrete piers.'}\n]);",
+    'add world selector entries');
+  replace("export let worldId='passo',worldName='Passo Sera';",
+    "export let worldId='passo',worldName='Passo Sera',worldStyle='alpine';",
+    'export active world style');
+  replace("   worldName=profile.name;\n   sections=profile.sections;",
+    "   worldName=profile.name;\n   worldStyle=profile.style||'alpine';\n   sections=profile.sections;",
+    'apply world style');
+  replace("   forests=profile.forests;\n   worldSeed=profile.seed;",
+    "   forests=profile.forests;\n   bridges=profile.bridges??originalBridges;\n   tunnels=profile.tunnels??originalTunnels;\n   creeks=profile.creeks??originalCreeks;\n   worldSeed=profile.seed;",
+    'switch world-specific road structures');
+  replace("  const nodes=initHeading.slice()\n  const rng=random(0xd66e21)\n  let d=999,a=-.196\n  while(d<LENGTH+pad+20){",
+    "  const nodes=pathProfile.straight?[[-1700,0],[LENGTH+pad+20,0]]:initHeading.slice()\n  const rng=random(0xd66e21^pathProfile.seed)\n  let d=pathProfile.straight?LENGTH+pad+20:999,a=-.196\n  while(!pathProfile.straight&&d<LENGTH+pad+20){",
+    'straight ocean crossing path');
+  replace("Y[i]=sampleSpline(elevation,d,hi)*pathProfile.altitude+pathProfile.relief*(1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047))",
+    "Y[i]=pathProfile.baseHeight+sampleSpline(elevation,d,hi)*pathProfile.altitude+pathProfile.relief*(1.55*Math.sin(.019*d+.16)+.8*Math.sin(.0083*d+.51)+.117*Math.sin(d*.047))",
+    'world-specific road elevation');
+  replace("export function drift(d,l){\n",
+    "export function drift(d,l){\n  if(pathProfile.style!=='alpine')return 0\n",
+    'disable alpine snow drifts in new worlds');
+  replace("export function terrainHeight(d,l){\n",
+    "export function terrainHeight(d,l){\n  if(pathProfile.style==='ocean')return -7.28\n  if(pathProfile.style==='desert'){\n    const side=Math.abs(l),distance=Math.max(0,side-PAVE)\n    const broad=noise(d*.00125+l*.0021,l*.0052)\n    const ridge=Math.sin(d*.00172+l*.039+broad*2.35)\n    const envelope=smooth(0,24,distance)*(1-smooth(116,158,distance))\n    const crest=Math.pow(Math.max(0,.5+.5*ridge),2.35)\n    const ripples=.075*Math.sin(d*.173+l*.69+noise(d*.019,l*.031)*1.8)\n    const dunes=(.45+4.8*crest+1.1*Math.max(0,broad))*envelope\n    return altitude(d)+bank(d)*clamp(l,-32,32)-.12+dunes+ripples*smooth(0,5,distance)\n  }\n",
+    'desert dune and ocean-floor terrain');
+  write(file,updated);
+}
+
+/* Desert surface palette and warm environmental light. */
+{
+  const {file,content}=read('src/light.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not style new worlds: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("import {mix,smooth,tunnels,ranges,tunnelShade} from './route.js'",
+    "import {mix,smooth,tunnels,ranges,tunnelShade,worldStyle} from './route.js'",
+    'world-style import');
+  replace("      damp:U(1), rain:U(0), rainCloud:U(0), canopySample:U(new T.Vector2()),under:U(0),",
+    "      damp:U(1), rain:U(0), rainCloud:U(0), terrainMode:U(0), canopySample:U(new T.Vector2()),under:U(0),",
+    'terrain material uniform');
+  replace("    const u=this.u\n    const {rain,wetness,cover}=climate(this.local,this.weather,d)",
+    "    const u=this.u\n    u.terrainMode.value=worldStyle==='desert'?1:0\n    const {rain,wetness,cover}=climate(this.local,this.weather,d)",
+    'set desert terrain material');
+  replace("    u.seaGate.value=smooth(17260,20620,d)",
+    "    u.seaGate.value=worldStyle==='ocean'?1:smooth(17260,20620,d)",
+    'open ocean horizon');
+  replace("    u.mist.value.set(mix(.728,.803,a),mix(.805,.623,a),mix(.871,.571,a))",
+    "    u.mist.value.set(mix(.728,.803,a),mix(.805,.623,a),mix(.871,.571,a))\n    if(worldStyle==='desert'){\n      u.keyLight.value.set(1.22,.98,.75)\n      u.bounce.value.set(.55,.43,.30)\n      u.mist.value.set(.83,.68,.49)\n    }",
+    'warm desert lighting and atmospheric haze');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/surface.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not colour desert terrain: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("uniform float damp;\nuniform vec2 canopySample;",
+    "uniform float damp,terrainMode;\nuniform vec2 canopySample;",
+    'terrain shader uniform');
+  replace("    vec3 hill=mix(vec3(.293,.269,.221),vec3(.204,.238,.084),smoothstep(.142,.862,n.y))",
+    "    vec3 hill=mix(vec3(.293,.269,.221),vec3(.204,.238,.084),smoothstep(.142,.862,n.y))\n    hill=mix(hill,vec3(.48,.344,.211)+texture2D(fields,P.xz*.17).rrr*.065,terrainMode)",
+    'distant desert hill palette');
+  replace("      gl_FragColor=vec4(aerial(highlandColour(P,n),P),1.);",
+    "      vec3 remote=highlandColour(P,n)\n      remote=mix(remote,vec3(.51,.373,.239),terrainMode)\n      gl_FragColor=vec4(aerial(remote,P),1.);",
+    'far terrain desert tint');
+  replace("   vec3 col=mix(sand,mix(granite,grass,m),edge);",
+    "   vec3 col=mix(sand,mix(granite,grass,m),edge);\n   vec3 duneSand=vec3(.432,.296,.174)+detail*.115+fine*.13+(large.rgb-.5)*.027;\n   duneSand=mix(duneSand,vec3(.604,.455,.282),smoothstep(.24,.82,large.r)*.19);\n   col=mix(col,duneSand,terrainMode);",
+    'desert dune material');
+  write(file,updated);
+}
+
+/* Barren-world vegetation rules: keep rocks and roadside hardware in the desert,
+   but remove alpine trees, meadow, undergrowth and the original creek stones. */
+{
+  const {file,content}=read('src/scatter.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not prepare barren-world scenery: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,stageAt,random,noise,groundPoint,roadPoint,mix,smooth,heading,grade,bank,clamp} from './route.js'",
+    "drift,creekExtent,creekHead,creekWidth,CHUNK,TAU,blend,bridges,towns,tunnels,forests,ranges,stageAt,random,noise,groundPoint,roadPoint,mix,smooth,heading,grade,bank,clamp,worldStyle} from './route.js'",
+    'world-style import');
+  replace("  function tree(d,l,id,h,a,far=false){",
+    "  function tree(d,l,id,h,a,far=false){\n    if(worldStyle==='desert'||worldStyle==='ocean')return",
+    'remove trees in desert and ocean');
+  replace("  function outcrop(d,s,id,w,h,depth,yaw,offset,tilt,roll,b,g){",
+    "  function outcrop(d,s,id,w,h,depth,yaw,offset,tilt,roll,b,g){\n    if(worldStyle==='ocean')return",
+    'keep desert rocks only');
+  replace("    const density=sector===4?391:548\n    for(let j=0;j<density;j++){",
+    "    const density=sector===4?391:548\n    if(worldStyle!=='desert'&&worldStyle!=='ocean')for(let j=0;j<density;j++){",
+    'suppress alpine ground plants');
+  replace("  const blades=random(index*557+1687)\n  for(const s of [-1,1]){",
+    "  if(worldStyle!=='desert'&&worldStyle!=='ocean'){\n  const blades=random(index*557+1687)\n  for(const s of [-1,1]){",
+    'suppress meadow blades');
+  replace("  underplant(index,ground,put)\n  beds(index,ground,put)\n  footholds(index,ground,(id,frame,bri,tint)=>{",
+    "  }\n  if(worldStyle!=='desert'&&worldStyle!=='ocean'){\n  underplant(index,ground,put)\n  beds(index,ground,put)\n  footholds(index,ground,(id,frame,bri,tint)=>{",
+    'suppress undergrowth and alpine structures');
+  replace("  },treeSites)\n  return records.slice(0,n)",
+    "  },treeSites)\n  }\n  return records.slice(0,n)",
+    'close barren-world scenery guard');
+  write(file,updated);
+}
+
+/* The authored Passo bridge and tunnel surveys are route-locked. New routes use
+   their own terrain and bridge supports instead of misplacing those old meshes. */
+{
+  const {file,content}=read('src/bridges.js');
+  let updated=content;
+  updated=updated.replace("import {bridges,roadPoint} from './route.js'",
+    "import {bridges,roadPoint,worldStyle} from './route.js'");
+  const needle="export async function loadBridges(u,images){";
+  if(!updated.includes(needle))throw new Error('Could not add route-safe bridge loading.');
+  updated=updated.replace(needle,needle+"\n  if(worldStyle==='desert'||worldStyle==='ocean')return {root:new T.Group(),update(){}}");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/tunnels.js');
+  let updated=content;
+  updated=updated.replace("import {tunnels,roadPoint,heading,grade,bank} from './route.js'",
+    "import {tunnels,roadPoint,heading,grade,bank,worldStyle} from './route.js'");
+  const needle="export async function loadTunnels(u,images){";
+  if(!updated.includes(needle))throw new Error('Could not add route-safe tunnel loading.');
+  updated=updated.replace(needle,needle+"\n  if(worldStyle==='desert'||worldStyle==='ocean')return {root:new T.Group(),update(){}}");
+  write(file,updated);
+}
+
+/* Ocean bridge water, concrete piers and new-world visibility. */
+{
+  const {file,content}=read('src/renderer.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not construct the ocean bridge: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix} from './route.js'",
+    "import {CHUNK,LENGTH,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix,worldStyle} from './route.js'",
+    'world geometry import');
+  replace("    this.u.probe.value=this.cubeTarget.texture\n    this.cubeCam.layers.enable(1)\n    this.cubeCam.layers.enable(3)",
+    "    this.u.probe.value=this.cubeTarget.texture\n    this.cubeCam.layers.enable(1)\n    this.cubeCam.layers.enable(3)\n    this.oceanWater=new T.Mesh(new T.PlaneGeometry(18000,28000),new T.MeshPhysicalMaterial({color:0x0d536d,metalness:.27,roughness:.19,clearcoat:.96,clearcoatRoughness:.09,envMap:this.cubeTarget.texture,envMapIntensity:1.2,side:T.DoubleSide}))\n    this.oceanWater.rotation.x=-Math.PI/2\n    this.oceanWater.position.set(0,-7.2,-LENGTH*.5)\n    this.oceanWater.layers.set(2)\n    this.oceanWater.visible=false\n    this.scene.add(this.oceanWater)\n    this.oceanPiers=[]\n    const pierGeometry=new T.CylinderGeometry(.66,.94,1,9,1)\n    const pierMaterial=new T.MeshStandardMaterial({color:0x7b8589,roughness:.77,metalness:.12})\n    for(let start=0;start<LENGTH;start+=960){\n      const end=Math.min(LENGTH,start+960),mesh=new T.InstancedMesh(pierGeometry,pierMaterial,42)\n      mesh.layers.set(1);mesh.visible=false\n      let count=0\n      for(let d=start+24;d<end;d+=48)for(const side of [-1,1]){\n        const p=roadPoint(d,side*5.35),top=p.y-.58,bottom=-7.12,height=Math.max(1,top-bottom)\n        const matrix=new T.Matrix4().compose(new T.Vector3(p.x,(top+bottom)*.5,p.z),new T.Quaternion(),new T.Vector3(.91,height,.91))\n        mesh.setMatrixAt(count++,matrix)\n      }\n      mesh.count=count;mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere()\n      this.scene.add(mesh);this.oceanPiers.push({start,end,mesh})\n    }",
+    'create reflective ocean and streamed concrete support spans');
+  replace("    this.stream(d)\n    this.barriers.apply(s.rails,this.chunks,this.index)",
+    "    this.stream(d)\n    if(this.oceanWater)this.oceanWater.visible=worldStyle==='ocean'\n    if(this.oceanPiers)for(const span of this.oceanPiers)span.mesh.visible=worldStyle==='ocean'&&d>=span.start-760&&d<=span.end+820\n    this.barriers.apply(s.rails,this.chunks,this.index)",
+    'show nearby ocean supports');
+  replace("    this.stella.update(d,time)\n    const shutter=this.motion&&!still&&!orbit",
+    "    this.stella.update(d,time)\n    if(worldStyle==='desert'||worldStyle==='ocean'){\n      for(const object of [this.villages,this.bridges,this.tunnels,this.basin,this.funivia,this.stella,this.observatory,this.timing,this.riva,this.ivy,this.sprigs,this.cascade,this.understory,this.forte,this.wings,this.porto,this.crinale,this.lampGlass])if(object?.root)object.root.visible=false\n      for(const object of [this.nature.pietra,this.nature.falesia,this.nature.banks])if(object?.root)object.root.visible=false\n    }\n    const shutter=this.motion&&!still&&!orbit",
+    'hide fixed Passo Sera structures in custom worlds');
+  write(file,updated);
+}
+
+/* Update the compact on-screen build label only after the route patches exist. */
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  const needle="tag.textContent = 'STRADA · v1.18.0';";
+  if(!content.includes(needle))throw new Error('Could not find the current STRADA build label.');
+  write(file,content.replace(needle,"tag.textContent = 'STRADA · v1.19.0';"));
+}
+console.log('Applied STRADA v1.19.0: Desert Highway dunes and terrain, warm desert lighting, Ocean Mega Bridge with reflective water and concrete piers, and preserved original worlds.');
+
