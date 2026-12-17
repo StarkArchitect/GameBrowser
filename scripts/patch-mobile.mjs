@@ -2126,16 +2126,19 @@ console.log('Applied STRADA v1.20.3: explicitly bind renderer worldStyle and bra
 {
   const {file,content}=read('src/traffic.js');
   let updated=content;
-  const spacingNeedle="function spacing(rng,dir){return dir===1?334+rng()*235:460+rng()*313}";
-  const spacingReplacement="function spacing(rng,dir,density=1){\n  const level=Number.isFinite(density)?clamp(Math.round(density),0,2):1\n  const scale=[1.38,1,.76][level]\n  return (dir===1?334+rng()*235:460+rng()*313)*scale\n}";
-  if(!updated.includes(spacingNeedle))throw new Error('Could not locate the original traffic spacing function.');
+  const spacingNeedle="function spacing(rng,dir,rush=false){const gap=dir===1?334+rng()*235:460+rng()*313;return gap*(rush?0.82:1)}";
+  const spacingReplacement="function spacing(rng,dir,rush=false,density=1){const gap=dir===1?334+rng()*235:460+rng()*313;const level=Number.isFinite(density)?clamp(Math.round(density),0,2):1;const scale=[1.38,1,.76][level];return gap*(rush?0.82:1)*scale}";
+  if(!updated.includes(spacingNeedle))throw new Error('Could not locate the Rush-aware traffic spacing function.');
   updated=updated.replace(spacingNeedle,spacingReplacement);
   const replacements=[
-    ["spacing(rng,dir)","spacing(rng,dir,s.trafficDensity)"],
-    ["spacing(rng,1)","spacing(rng,1,s.trafficDensity)"],
-    ["spacing(rng,-1)","spacing(rng,-1,s.trafficDensity)"]
+    ["spacing(rng,dir,s.rushMode)","spacing(rng,dir,s.rushMode,s.trafficDensity)"],
+    ["spacing(rng,1,s.rushMode)","spacing(rng,1,s.rushMode,s.trafficDensity)"],
+    ["spacing(rng,-1,s.rushMode)","spacing(rng,-1,s.rushMode,s.trafficDensity)"]
   ];
-  for(const [a,b] of replacements)updated=updated.split(a).join(b);
+  for(const [a,b] of replacements){
+    if(!updated.includes(a))throw new Error('Could not apply traffic density to stream spacing: '+a);
+    updated=updated.split(a).join(b);
+  }
   write(file,updated);
 }
 {
