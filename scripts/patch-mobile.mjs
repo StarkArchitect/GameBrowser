@@ -1968,3 +1968,40 @@ function forkSurface(batch,side,start,end){
   write(file,content.replace(needle,"tag.textContent = 'STRADA · v1.20.0';"));
 }
 console.log('Applied STRADA v1.20.0: real streamed left/right motorway branches, a continuous straight route, 4.6 km split-and-rejoin junction, branch-aware tyres/steering/barrier physics, overhead direction gantry and grounded desert terrain.');
+
+
+/* STRADA v1.20.1 — BRANCH PHYSICS COMPLETION */
+{
+  const {file,content}=read('src/drive.js');
+  let updated=content;
+  updated=updated.replace("prevHeading:trackHeading(d,l)","prevHeading:trackHeading(d,1.38)");
+  if(!updated.includes("this.prevHeading=heading(d)"))throw new Error('Could not find recovery heading refresh.');
+  updated=updated.replace("this.prevHeading=heading(d)","this.prevHeading=trackHeading(d,this.l)");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/chassis.js');
+  let updated=content;
+  const needle="  s.yaw+=.5*(r+s.rot)*dt-(heading(s.d)-rRoad)";
+  if(!updated.includes(needle))throw new Error('Could not finish branch yaw integration.');
+  updated=updated.replace(needle,"  s.yaw+=.5*(r+s.rot)*dt-(trackHeading(s.d,s.l)-rRoad)");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/contact.js');
+  let updated=content;
+  updated=updated.replace(
+    "import {LENGTH,RAIL,PAVE,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'",
+    "import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'"
+  );
+  const replacements=[
+    ["  const angle=heading(s.d)+s.yaw+(!isPlayer&&s.sign<0?PI:0)",
+     "  const angle=(isPlayer?trackHeading(s.d,s.l):heading(s.d))+s.yaw+(!isPlayer&&s.sign<0?PI:0)"],
+    ["  const s=a.s,theta=heading(s.d),cs=cos(theta),sn=sin(theta)\n  const d=(cs*x+sn*y)/max(.8,1-s.l*curve(s.d))",
+     "  const s=a.s,theta=a.isPlayer?trackHeading(s.d,s.l):heading(s.d),cs=cos(theta),sn=sin(theta)\n  const local=a.isPlayer?trackLocal(s.d,s.l):s.l\n  const k=a.isPlayer?trackCurve(s.d,s.l):curve(s.d)\n  const d=(cs*x+sn*y)/max(.8,1-local*k)"],
+    ["  s.yaw+=theta-heading(s.d)",
+     "  s.yaw+=theta-(a.isPlayer?trackHeading(s.d,s.l):heading(s.d))"]
+  ];
+  for(const [a,b] of replacements){if(!updated.includes(a))throw new Error('Could not finish branch collision handling: '+a);updated=updated.replace(a,b)}
+  write(file,updated);
+}
