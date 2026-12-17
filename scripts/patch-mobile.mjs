@@ -1148,7 +1148,7 @@ console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostic
     "row('online','Global leaderboards','trophy','LIVE')+(!event&&!s.pair&&!this.app.career?.active&&!this.app.rush?.active&&Math.abs(s.vel)<.35?row('pitStop','Pit stop & tyre service','wrench'):'')",
     'show pit stop only when parked in free drive');
   replace("online:'Global leaderboards',",
-    "online:'Global leaderboards',tyreStrategy:'Tyre strategy',pitStop:'Pit stop & tyre service',",
+    "online:'Global leaderboards','tyre-strategy':'Tyre strategy',pitStop:'Pit stop & tyre service',",
     'tyre and pit-stop page labels');
 
   const tyreAndPitPages=[
