@@ -1198,4 +1198,130 @@ console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostic
 }
 console.log('Applied STRADA v1.15.0 tyre compounds, wear physics and pit service.');
 
+
+/* STRADA v1.16.0 — ENDURANCE & FUEL MANAGEMENT */
+{
+  const {file,content}=read('src/drive.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add fuel system to drive.js: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,",
+    "Object.assign(this,{mode,d,l:1.38,time:0,idle:0,penalty:0,runTime:0,peak:0,fuelCapacity:50,fuel:50,fuelUsed:0,fuelDistance:0,fuelLowWarned:false,fuelEmpty:false,",
+    'reset fuel tank for a new run');
+  replace("if(this.started)this.runTime+=dt",
+    "if(this.started){\n      this.runTime+=dt\n      const throttle=clamp(this.throttle||control.throttle||0,0,1)\n      const rpm=clamp((this.rpm||900)/Math.max(1,this.maxRPM),0,1)\n      const load=clamp(this.driveLoad||0,0,1)\n      const litresPerHour=.35+rpm*1.85+throttle*6.6+load*8.2\n      const used=litresPerHour*dt/3600\n      this.fuel=Math.max(0,this.fuel-used)\n      this.fuelUsed+=used\n      this.fuelDistance+=abs(this.vel)*dt/1000\n      if(!this.fuelLowWarned&&this.fuel<=this.fuelCapacity*.15){this.fuelLowWarned=true;this.event('fuelLow',{fuel:this.fuel,capacity:this.fuelCapacity})}\n      if(this.fuel<=0&&!this.fuelEmpty){this.fuel=0;this.fuelEmpty=true;this.driveLoad=0;this.throttle=0;this.event('fuelEmpty')}\n    }",
+    'consume fuel from engine load and warn before empty');
+  replace("  serviceTyres(){\n    if(this.racing||this.competing||this.pair||Math.abs(this.vel)>.35)return false\n    this.tyreWear=[0,0,0,0]\n    this.tyreTemp=[24,24,24,24]\n    this.hitHistory.clear()",
+    "  serviceTyres(){\n    if(this.racing||this.competing||this.pair||Math.abs(this.vel)>.35)return false\n    this.tyreWear=[0,0,0,0]\n    this.tyreTemp=[24,24,24,24]\n    this.fuel=this.fuelCapacity\n    this.fuelUsed=0\n    this.fuelDistance=0\n    this.fuelLowWarned=false\n    this.fuelEmpty=false\n    this.hitHistory.clear()",
+    'refuel during full pit service');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/chassis.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not apply fuel mass to chassis physics: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("const mass=s.car.weight*(1-.025*(tune.weight||0))",
+    "const mass=s.car.weight*(1-.025*(tune.weight||0))+Math.max(0,s.fuel||0)*.74",
+    'fuel load changes power-to-weight');
+  replace("  const wingDown=s.ride.wingDownN/car.weight",
+    "  const vehicleMass=car.weight*(1-.025*(s.tuning?.weight||0))+Math.max(0,s.fuel||0)*.74\n  const wingDown=s.ride.wingDownN/vehicleMass",
+    'fuel mass changes aero response');
+  replace("  const dragMoment=s.ride.wingDragN/car.weight*1.07",
+    "  const dragMoment=s.ride.wingDragN/vehicleMass*1.07",
+    'fuel mass changes aero balance');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/thermals.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not apply fuel mass to brake simulation: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("  const forceF=front*s.car.weight*.9*(1-.073*s.abs)\n  const forceR=rear*s.car.weight*.9*(1-.075*s.abs)*(1-s.hand)",
+    "  const mass=s.car.weight*(1-.025*(s.tuning?.weight||0))+Math.max(0,s.fuel||0)*.74\n  const forceF=front*mass*.9*(1-.073*s.abs)\n  const forceR=rear*mass*.9*(1-.075*s.abs)*(1-s.hand)",
+    'fuel mass affects brake heat');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/hud.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add fuel gauge to HUD: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace('        <div id="fps" hidden></div>',
+    '        <div id="fps" hidden></div>\n        <div id="fuelGauge" class="fuelGauge" role="status" aria-label="Fuel level"><div><span>FUEL</span><strong id="fuelPercent">100%</strong></div><i><b id="fuelBar"></b></i><small id="fuelRange">RANGE 380 km</small></div>',
+    'insert live fuel gauge');
+  replace("    this.root.classList.toggle('rolling',s.started)\n    this.expire(now)",
+    "    this.root.classList.toggle('rolling',s.started)\n    const capacity=Math.max(1,s.fuelCapacity||50)\n    const fuel=clamp((s.fuel??capacity)/capacity,0,1)\n    const percent=Math.round(fuel*100)\n    const economy=s.fuelDistance>.35?clamp((s.fuelUsed/Math.max(.01,s.fuelDistance))*100,4,42):12\n    const range=Math.max(0,Math.round((s.fuel||0)*100/economy))\n    $('fuelGauge').classList.toggle('low',fuel<=.2&&fuel>0)\n    $('fuelGauge').classList.toggle('empty',fuel<=.001)\n    text($('fuelPercent'),fuel<=.001?'EMPTY':percent+'%')\n    $('fuelBar').style.width=percent+'%'\n    text($('fuelRange'),'RANGE '+Math.round(range*(this.imperial?.621371:1))+' '+(this.imperial?'mi':'km'))\n    this.expire(now)",
+    'update fuel level and estimated range');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add fuel warnings: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("    this.audio.cue(type,data)\n    if(type==='blowout')",
+    "    this.audio.cue(type,data)\n    if(type==='fuelLow')hud.toast('LOW FUEL · PLAN A PIT STOP',3.2)\n    if(type==='fuelEmpty')hud.toast('OUT OF FUEL · ENGINE POWER CUT · PIT SERVICE REQUIRED',4.5)\n    if(type==='blowout')",
+    'fuel warnings');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add fuel data to pit service: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("stats([['Average tyre wear',Math.round(wear.reduce((a,b)=>a+(b||0),0)/4*100)+'%'],",
+    "stats([['Fuel remaining',(s.fuel??50).toFixed(1)+' / '+(s.fuelCapacity||50)+' L'],['Estimated range',Math.round((s.fuel||0)*100/(s.fuelDistance>.35?s.fuelUsed/Math.max(.01,s.fuelDistance)*100:12))+' km'],['Average tyre wear',Math.round(wear.reduce((a,b)=>a+(b||0),0)/4*100)+'%'],",
+    'pit screen fuel status');
+  replace("PIT SERVICE COMPLETE · TYRES, BRAKES AND DAMAGE RESTORED",
+    "PIT SERVICE COMPLETE · REFUELLED · TYRES & DAMAGE RESTORED",
+    'pit service confirmation');
+  replace("Replace worn tyres, restore all four pressures, cool the brakes and repair accumulated vehicle damage. Available only while stationary in free drive.",
+    "Refuel the tank, replace worn tyres, restore all four pressures, cool the brakes and repair accumulated vehicle damage. Available only while stationary in free drive.",
+    'pit service description');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/style.css');
+  const css=[
+    '/* STRADA v1.16.0 fuel and endurance gauge. */',
+    '.fuelGauge{position:absolute;right:0;top:3.42em;width:7.5em;padding:.38em .52em .34em;border:1px solid #ffffff28;border-radius:4px;background:#070c10b8;backdrop-filter:blur(6px);color:#eaf0ef;font:500 10px/1.2 system-ui,-apple-system,sans-serif;letter-spacing:.075em;box-shadow:0 2px 12px #0005}',
+    '.fuelGauge>div{display:flex;align-items:center;justify-content:space-between;margin-bottom:.34em}',
+    '.fuelGauge>div span{font-size:.72em;letter-spacing:.16em;color:#bec9c9}',
+    '.fuelGauge>div strong{font-size:1em;font-weight:700;font-variant-numeric:tabular-nums}',
+    '.fuelGauge>i{display:block;height:3px;background:#ffffff28;border-radius:3px;overflow:hidden}',
+    '.fuelGauge>i>b{display:block;width:100%;height:100%;background:#d8e5de;transition:width .2s linear,background .2s linear}',
+    '.fuelGauge>small{display:block;margin-top:.35em;font-size:.68em;color:#aebcbd;letter-spacing:.12em;text-align:right}',
+    '.fuelGauge.low{border-color:#e8ad4b99;color:#ffd78a}.fuelGauge.low>i>b{background:#e9a84b}',
+    '.fuelGauge.empty{border-color:#ff604b;color:#ff9585}.fuelGauge.empty>i>b{background:#ff604b}',
+    '#fps{top:7.3em}',
+    '@media(pointer:coarse){.fuelGauge{top:3.55em;right:0}#fps{top:7.45em}}',
+    '@media(max-width:590px){.fuelGauge{font-size:9px;top:3.45em}.inEvent .fuelGauge{top:3.55em}}',
+    '@media(max-height:415px){.fuelGauge{font-size:9px;top:3.4em}}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('STRADA v1.16.0 fuel and endurance gauge'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  const needle="tag.textContent = 'STRADA · v1.13.0';";
+  if(!content.includes(needle))throw new Error('The generated build label source did not contain the recorded v1.13.0 value.');
+  const updated=content.replace(needle,"tag.textContent = 'STRADA · v1.16.0';");
+  if(!updated.includes("tag.textContent = 'STRADA · v1.16.0';"))throw new Error('Could not set the v1.16.0 build label.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.16.0 fuel consumption, changing fuel mass, dashboard gauge, engine cut-off and refuelling pit service.');
+
+
 console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sprints, custom races and route worlds.');
