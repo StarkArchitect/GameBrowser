@@ -1624,6 +1624,9 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
   replace("    this.stella.update(d,time)\n    const shutter=this.motion&&!still&&!orbit",
     "    this.stella.update(d,time)\n    if(worldStyle==='desert'||worldStyle==='ocean'){\n      for(const object of [this.villages,this.bridges,this.tunnels,this.basin,this.funivia,this.stella,this.observatory,this.timing,this.riva,this.ivy,this.sprigs,this.cascade,this.understory,this.forte,this.wings,this.porto,this.crinale,this.lampGlass])if(object?.root)object.root.visible=false\n      for(const object of [this.nature.pietra,this.nature.falesia,this.nature.banks])if(object?.root)object.root.visible=false\n    }\n    const shutter=this.motion&&!still&&!orbit",
     'hide fixed Passo Sera structures in custom worlds');
+  replace("    this.riva.update(this.nature,around,this.force,this.camera)\n    const request=this.sunCache.begin",
+    "    this.riva.update(this.nature,around,this.force,this.camera)\n    if(worldStyle==='desert'||worldStyle==='ocean'){\n      for(const object of [this.riva,this.ivy,this.sprigs,this.understory])if(object?.root)object.root.visible=false\n      for(const object of [this.nature.pietra,this.nature.falesia,this.nature.banks])if(object?.root)object.root.visible=false\n    }\n    const request=this.sunCache.begin",
+    'keep alpine regional objects hidden in custom worlds');
   write(file,updated);
 }
 
