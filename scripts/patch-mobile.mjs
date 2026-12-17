@@ -2017,3 +2017,57 @@ console.log('Applied STRADA v1.20.0: real streamed left/right motorway branches,
   updated=updated.replace(needle,replacement);
   write(file,updated);
 }
+
+
+/* STRADA v1.20.3 — RENDERER IMPORT REPAIR
+   The upstream renderer's route.js import list changed, so the original
+   exact-string replacement could miss while the branch-sign call remained.
+   Resolve both imports from the actual module source and fail the build if
+   any required symbol cannot be bound. */
+{
+  const {file,content}=read('src/renderer.js');
+  let updated=content;
+  if(!updated.includes('this.junctionSigns=createBranchSigns()'))
+    throw new Error('Could not find the interchange sign initialiser to repair.');
+
+  const routeImport=updated.match(/^import\s+\{([^}]+)\}\s+from\s+['"]\.\/route\.js['"]\s*;?$/m);
+  if(!routeImport)throw new Error('Could not locate the renderer route.js import for interchange bindings.');
+  const routeNames=routeImport[1].split(',').map(name=>name.trim());
+  const additions=[];
+  if(!routeNames.includes('worldStyle'))additions.push("import {worldStyle} from './route.js'");
+
+  const branchImport=updated.match(/^import\s+\{([^}]+)\}\s+from\s+['"]\.\/branch-network\.js['"]\s*;?$/m);
+  const required=['trackHeading','trackGrade','trackLocal','createBranchSigns'];
+  if(branchImport){
+    const names=branchImport[1].split(',').map(name=>name.trim());
+    const missing=required.filter(name=>!names.includes(name));
+    if(missing.length){
+      const merged=[...names,...missing].join(',');
+      additions.push("import {"+merged+"} from './branch-network.js'");
+      updated=updated.replace(branchImport[0],"");
+    }
+  }else{
+    additions.push("import {trackHeading,trackGrade,trackLocal,createBranchSigns} from './branch-network.js'");
+  }
+  if(additions.length)updated=updated.replace(routeImport[0],routeImport[0]+'\n'+additions.join('\n'));
+  for(const symbol of required){
+    if(!updated.includes("import {trackHeading,trackGrade,trackLocal,createBranchSigns} from './branch-network.js'") &&
+       !new RegExp("\\b"+symbol+"\\b").test(updated))
+      throw new Error('Missing renderer branch binding: '+symbol);
+  }
+  if(!/\bworldStyle\b/.test(routeImport[1])&&!updated.includes("import {worldStyle} from './route.js'"))
+    throw new Error('Missing renderer worldStyle import.');
+  write(file,updated);
+}
+
+/* Give the repaired build a distinct visible version. */
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.20.0';";
+  const newTag="tag.textContent = 'STRADA · v1.20.3';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not find the v1.20.0 build label for the repair release.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.20.3: explicitly bind renderer worldStyle and branch-network imports before using the interchange gantry.');
