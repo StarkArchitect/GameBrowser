@@ -2071,3 +2071,80 @@ console.log('Applied STRADA v1.20.0: real streamed left/right motorway branches,
   write(file,updated);
 }
 console.log('Applied STRADA v1.20.3: explicitly bind renderer worldStyle and branch-network imports before using the interchange gantry.');
+
+
+/* STRADA v1.21.0 — TRAFFIC DENSITY CONTROL
+   Adds a saved Light / Normal / Heavy traffic preference. Normal preserves
+   the upstream spacing. This feature changes only spawn spacing, never roads,
+   route geometry, vehicle models, race traffic or private-drive traffic. */
+{
+  const {file,content}=read('src/settings.js');
+  let updated=content;
+  const row="    ['traffic','Road traffic','Add passing cars and oncoming traffic in free drive.'],";
+  if(!updated.includes(row))throw new Error('Could not add traffic density to Driving settings.');
+  updated=updated.replace(row,row+"\n    ['trafficDensity','Traffic density','Choose how often passing and oncoming traffic appears in free drive.']");
+  const pairNeedle="if(s.pair&&['traffic','rival','cinematic'].includes(key))";
+  if(!updated.includes(pairNeedle))throw new Error('Could not protect traffic density in Private Drive.');
+  updated=updated.replace(pairNeedle,"if(s.pair&&['traffic','trafficDensity','rival','cinematic'].includes(key))");
+  const eventNeedle="if(event&&['traffic','cinematic'].includes(key)||s.competing&&key==='rival')";
+  if(!updated.includes(eventNeedle))throw new Error('Could not protect traffic density during events.');
+  updated=updated.replace(eventNeedle,"if(event&&['traffic','trafficDensity','cinematic'].includes(key)||s.competing&&key==='rival')");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const labelsNeedle="  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off']";
+  if(!updated.includes(labelsNeedle))throw new Error('Could not add traffic density labels to the menu.');
+  updated=updated.replace(labelsNeedle,"  track:tracks,assist:['Tour','Sport'],gearbox:['Automatic','Paddles'],rival:['Auto','Pace car','Off'],trafficDensity:['Light','Normal','Heavy']");
+  const pairNeedle="if(s.pair&&['set-traffic','set-sky','set-weather','set-cinematic','set-rival','garage','route','race','trial','restart','restartNow'].includes(name))";
+  if(!updated.includes(pairNeedle))throw new Error('Could not lock traffic density in Private Drive.');
+  updated=updated.replace(pairNeedle,"if(s.pair&&['set-traffic','set-trafficDensity','set-sky','set-weather','set-cinematic','set-rival','garage','route','race','trial','restart','restartNow'].includes(name))");
+  const eventNeedle="if(event&&(key==='traffic'||key==='cinematic'||key==='difficulty')||s.competing&&key==='rival')return";
+  if(!updated.includes(eventNeedle))throw new Error('Could not lock traffic density in event settings.');
+  updated=updated.replace(eventNeedle,"if(event&&(key==='traffic'||key==='trafficDensity'||key==='cinematic'||key==='difficulty')||s.competing&&key==='rival')return");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  const importNeedle="import {Drive,TICK} from './drive.js'";
+  if(!updated.includes(importNeedle))throw new Error('Could not import traffic stream reset.');
+  updated=updated.replace(importNeedle,importNeedle+"\nimport {resetTraffic} from './traffic.js'");
+  const defaultsNeedle="frameLimit:0,traffic:true,hands:true";
+  if(!updated.includes(defaultsNeedle))throw new Error('Could not add default traffic density preference.');
+  updated=updated.replace(defaultsNeedle,"frameLimit:0,traffic:true,trafficDensity:1,hands:true");
+  const capsNeedle="rival:2,track:tracks.length-1}";
+  if(!updated.includes(capsNeedle))throw new Error('Could not add traffic density preference validation.');
+  updated=updated.replace(capsNeedle,"rival:2,trafficDensity:2,track:tracks.length-1}");
+  const applyNeedle="    s.trafficEnabled=p.traffic&&!s.racing&&!s.competing&&!s.pair\n    s.updateTraffic(0)";
+  const applyReplacement="    const trafficDensityChanged=Number.isFinite(s.trafficDensity)&&s.trafficDensity!==p.trafficDensity\n    s.trafficDensity=p.trafficDensity\n    s.trafficEnabled=p.traffic&&!s.racing&&!s.competing&&!s.pair\n    if(trafficDensityChanged&&s.trafficEnabled)resetTraffic(s,s.d)\n    s.updateTraffic(0)";
+  if(!updated.includes(applyNeedle))throw new Error('Could not connect traffic density to the live driving system.');
+  updated=updated.replace(applyNeedle,applyReplacement);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const spacingNeedle="function spacing(rng,dir){return dir===1?334+rng()*235:460+rng()*313}";
+  const spacingReplacement="function spacing(rng,dir,density=1){\n  const level=Number.isFinite(density)?clamp(Math.round(density),0,2):1\n  const scale=[1.38,1,.76][level]\n  return (dir===1?334+rng()*235:460+rng()*313)*scale\n}";
+  if(!updated.includes(spacingNeedle))throw new Error('Could not locate the original traffic spacing function.');
+  updated=updated.replace(spacingNeedle,spacingReplacement);
+  const replacements=[
+    ["spacing(rng,dir)","spacing(rng,dir,s.trafficDensity)"],
+    ["spacing(rng,1)","spacing(rng,1,s.trafficDensity)"],
+    ["spacing(rng,-1)","spacing(rng,-1,s.trafficDensity)"]
+  ];
+  for(const [a,b] of replacements)updated=updated.split(a).join(b);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.20.3';";
+  const newTag="tag.textContent = 'STRADA · v1.21.0';";
+  if(!updated.includes(oldTag))throw new Error('Could not update the visible version label to v1.21.0.');
+  updated=updated.replace(oldTag,newTag);
+  write(file,updated);
+}
+console.log('Applied STRADA v1.21.0: saved Light / Normal / Heavy traffic density controls. Normal preserves original traffic spacing; route geometry and existing road systems are untouched.');
