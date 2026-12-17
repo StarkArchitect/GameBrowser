@@ -1411,3 +1411,32 @@ console.log('Applied iPhone mobile tune-ups, career progression, physics tuning,
   write(file,content.replace(needle,"tag.textContent = 'STRADA · v1.17.0';"));
 }
 console.log('Applied STRADA v1.17.0 Race Engineer: per-car final drive, brake bias, steering response and controller-adjustable presets.');
+
+
+/* STRADA v1.18.0 — VISIBLE MOBILE FPS COUNTER */
+{
+  const {file,content}=read('src/hud.js');
+  let updated=content;
+  const old="      if(!$('fps').hidden)text($('fps'),fps>0?Math.round(fps)+' FPS':'— FPS')\n    }\n    if(racing){";
+  const replacement="    }\n    if(!$('fps').hidden){const value=fps>0?Math.round(fps)+' FPS':'— FPS';if($('fps').textContent!==value)text($('fps'),value)}\n    if(racing){";
+  if(!updated.includes(old))throw new Error('Could not relocate FPS updates outside the map-refresh throttle.');
+  updated=updated.replace(old,replacement);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/style.css');
+  const css=[
+    '/* STRADA v1.18.0: dedicated, high-contrast FPS badge below the fuel gauge. */',
+    '#fps{position:absolute;top:9.6em!important;right:0;z-index:9;display:block;min-width:5.4em;padding:.42em .68em;border:1px solid #ffffff4d;border-radius:5px;background:rgba(5,10,14,.91);color:#f5f8f7;font-size:.66em;font-weight:700;line-height:1.2;text-align:center;letter-spacing:.09em;text-shadow:none;box-shadow:0 3px 14px #0009;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);pointer-events:none}',
+    '@media(pointer:coarse){#fps{top:9.6em!important;font-size:.72em;min-width:5.7em;padding:.48em .7em}}',
+    '@media(max-height:415px){#fps{top:9em!important;font-size:.62em;padding:.36em .6em}}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('STRADA v1.18.0: dedicated, high-contrast FPS badge'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  const needle="tag.textContent = 'STRADA · v1.17.0';";
+  if(!content.includes(needle))throw new Error('Could not find current v1.17.0 build label.');
+  write(file,content.replace(needle,"tag.textContent = 'STRADA · v1.18.0';"));
+}
+console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mobile HUD badge.');
