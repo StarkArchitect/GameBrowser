@@ -1542,7 +1542,7 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
   replace("      gl_FragColor=vec4(aerial(highlandColour(P,n),P),1.);",
     "      vec3 remote=highlandColour(P,n)\n      remote=mix(remote,vec3(.51,.373,.239),terrainMode)\n      gl_FragColor=vec4(aerial(remote,P),1.);",
     'far terrain desert tint');
-  replace("   vec3 col=mix(sand,mix(granite,grass,m),edge);",
+  replace("  vec3 col=mix(sand,mix(granite,grass,m),edge);",
     "   vec3 col=mix(sand,mix(granite,grass,m),edge);\n   vec3 duneSand=vec3(.432,.296,.174)+detail*.115+fine*.13+(large.rgb-.5)*.027;\n   duneSand=mix(duneSand,vec3(.604,.455,.282),smoothstep(.24,.82,large.r)*.19);\n   col=mix(col,duneSand,terrainMode);",
     'desert dune material');
   write(file,updated);
