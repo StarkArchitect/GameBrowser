@@ -21,7 +21,7 @@ This repository builds a mobile-tuned edition of [STRADA — Passo Sera](https:/
 - Restricts tuning purchases during races and time trials, and prevents upgrades while a career mission is active.
 - Adds Rush Hour Survival: a full-route 24 km challenge with 22% denser two-way traffic, clean-overtake scoring, close-pass bonuses, combo multipliers, collision/recovery penalties, finish-time bonuses, medals, and per-world local records. Medal upgrades award career credits and XP.
 - Adds four tyre compounds (Road, Sport, Track and Wet) with per-wheel tread wear, temperature and pressure affecting grip. Compounds are saved per car. Adds a parked-only Pit Service option in free drive to refuel, renew tyres, restore pressure, cool brakes and repair accumulated damage.
-- Adds fuel consumption linked to engine RPM, throttle and load, a live fuel/range gauge, fuel-weight effects on vehicle dynamics and brakes, low-fuel warnings, engine cut-off when the tank is empty, and refuelling during pit service.
+- Adds fuel consumption linked to engine RPM, throttle and load, a live fuel/range gauge, fuel-weight effects on vehicle dynamics and brakes, low-fuel warnings, engine cut-off when the tank is empty, fuel that persists across route restarts, and refuelling during pit service.
 
 Adds EvoFox One S / Xbox-style gamepad support on iPhone with pairing guidance, live stick/trigger/button diagnostics, adjustable steering deadzone, automatic hiding of touch controls while connected, and a vibration test when the browser exposes the Gamepad vibration API.
 
