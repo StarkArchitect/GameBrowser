@@ -1639,3 +1639,332 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
 }
 console.log('Applied STRADA v1.19.0: Desert Highway dunes and terrain, warm desert lighting, Ocean Mega Bridge with reflective water and concrete piers, and preserved original worlds.');
 
+
+
+/* STRADA v1.20.0 — THREE-WAY INTERCHANGE */
+{
+  const moduleSource=String.raw\`import * as T from 'three'
+import {worldStyle,roadPoint,heading,grade,bank,smooth} from './route.js'
+
+export const BRANCH_START=8000
+export const BRANCH_END=12600
+export const BRANCH_RAMP=450
+export const BRANCH_OFFSET=22
+export const BRANCH_HALF=4.585
+
+export function branchOffset(d,side){
+  if(worldStyle!=='desert')return 0
+  const out=smooth(BRANCH_START,BRANCH_START+BRANCH_RAMP,d)
+  const into=1-smooth(BRANCH_END-BRANCH_RAMP,BRANCH_END,d)
+  return side*BRANCH_OFFSET*out*into
+}
+
+// The branch surface grows out from the existing road edge, then becomes a
+// full-width separate carriageway. It tapers back to the same edge at the merge.
+export function branchBounds(d,side){
+  const center=branchOffset(d,side),m=Math.abs(center),half=BRANCH_HALF
+  if(m<.025)return null
+  if(m<half*2){
+    return side>0?[half-m,half]:[-half,m-half]
+  }
+  return [-half,half]
+}
+
+export function roadCenter(d,l){
+  if(worldStyle!=='desert')return 0
+  for(const side of [-1,1]){
+    const center=branchOffset(d,side),m=Math.abs(center)
+    if(m<.05)continue
+    const bounds=branchBounds(d,side)
+    if(!bounds)continue
+    const lo=center+bounds[0],hi=center+bounds[1]
+    if(l>=lo-.24&&l<=hi+.24)return center
+  }
+  return 0
+}
+export const trackLocal=(d,l)=>l-roadCenter(d,l)
+
+export function trackHeading(d,l){
+  const center=roadCenter(d,l)
+  if(Math.abs(center)<.01)return heading(d)
+  const side=center>0?1:-1
+  const slope=(branchOffset(d+1,side)-branchOffset(d-1,side))*.5
+  return heading(d)+Math.atan(slope)
+}
+export function trackCurve(d,l){
+  const a=trackHeading(d-1,l),b=trackHeading(d+1,l)
+  return Math.atan2(Math.sin(b-a),Math.cos(b-a))*.5
+}
+export function trackGrade(d,l){
+  const center=roadCenter(d,l)
+  if(Math.abs(center)<.01)return grade(d)
+  const side=center>0?1:-1
+  const a=roadPoint(d-1,branchOffset(d-1,side)).y
+  const b=roadPoint(d+1,branchOffset(d+1,side)).y
+  return (b-a)*.5
+}
+
+// A motorway gantry with three reflective, individually readable direction
+// panels. It exists only in the Desert Highway world.
+function panelTexture(title,subtitle,direction){
+  const canvas=document.createElement('canvas')
+  canvas.width=1024;canvas.height=384
+  const c=canvas.getContext('2d')
+  c.fillStyle='#075333';c.fillRect(0,0,1024,384)
+  c.strokeStyle='#eef6e9';c.lineWidth=13;c.strokeRect(9,9,1006,366)
+  c.fillStyle='#fff'
+  c.textAlign='center';c.textBaseline='middle'
+  c.font='800 96px system-ui,Arial'
+  c.fillText(title,435,125,740)
+  c.font='700 51px system-ui,Arial'
+  c.fillText(subtitle,435,250,740)
+  c.save()
+  c.translate(850,190)
+  c.strokeStyle='#fff';c.fillStyle='#fff'
+  c.lineWidth=39;c.lineCap='square';c.lineJoin='miter'
+  if(direction==='left'){
+    c.beginPath();c.moveTo(92,0);c.lineTo(-102,0);c.stroke()
+    c.beginPath();c.moveTo(-102,0);c.lineTo(-13,-83);c.lineTo(-13,83);c.closePath();c.fill()
+  }else if(direction==='right'){
+    c.beginPath();c.moveTo(-92,0);c.lineTo(102,0);c.stroke()
+    c.beginPath();c.moveTo(102,0);c.lineTo(13,-83);c.lineTo(13,83);c.closePath();c.fill()
+  }else{
+    c.beginPath();c.moveTo(0,86);c.lineTo(0,-94);c.stroke()
+    c.beginPath();c.moveTo(0,-113);c.lineTo(-78,-28);c.lineTo(78,-28);c.closePath();c.fill()
+  }
+  c.restore()
+  const texture=new T.CanvasTexture(canvas)
+  texture.colorSpace=T.SRGBColorSpace
+  texture.anisotropy=4
+  return texture
+}
+export function createBranchSigns(){
+  const root=new T.Group()
+  root.name='Desert Highway · three-way direction gantry'
+  if(worldStyle!=='desert')return root
+  const d=7550,p=roadPoint(d,0)
+  root.position.copy(p)
+  root.rotation.y=-heading(d)
+  const steel=new T.MeshStandardMaterial({color:0x727c80,metalness:.72,roughness:.38})
+  const dark=new T.MeshStandardMaterial({color:0x202a2d,metalness:.48,roughness:.5})
+  const beam=new T.Mesh(new T.BoxGeometry(13.3,.28,.3),steel)
+  beam.position.set(0,6.55,0);root.add(beam)
+  for(const x of [-6.45,6.45]){
+    const post=new T.Mesh(new T.BoxGeometry(.26,6.55,.28),steel)
+    post.position.set(x,3.27,0);root.add(post)
+    const foot=new T.Mesh(new T.BoxGeometry(.76,.3,.82),dark)
+    foot.position.set(x,.15,0);root.add(foot)
+  }
+  const entries=[
+    [-3.75,'LEFT','DESERT LOOP · 4.6 KM','left'],
+    [0,'STRAIGHT','MAIN ROUTE · 4.6 KM','straight'],
+    [3.75,'RIGHT','CANYON ROAD · 4.6 KM','right']
+  ]
+  for(const [x,title,subtitle,direction] of entries){
+    const body=new T.Mesh(new T.BoxGeometry(3.58,1.36,.16),dark)
+    body.position.set(x,5.53,0);root.add(body)
+    const face=new T.Mesh(new T.PlaneGeometry(3.48,1.26),
+      new T.MeshBasicMaterial({map:panelTexture(title,subtitle,direction),side:T.DoubleSide,toneMapped:false}))
+    face.position.set(x,5.53,.086);root.add(face)
+  }
+  root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.layers.enable(1)}})
+  return root
+}
+\`;
+  write('src/branch-network.js',moduleSource);
+}
+
+/* Build both side carriageways into the same streamed road chunks as STRADA. */
+{
+  const {file,content}=read('src/road.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not build the interchange: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'",
+    "import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp,worldStyle} from './route.js'\\nimport {branchOffset,branchBounds,BRANCH_START,BRANCH_END,BRANCH_HALF} from './branch-network.js'",
+    'route helpers');
+  replace("function guardrail(b,d,s){\\n  const start=b.pos.length/3\\n  const x=s*RAIL",
+    "function guardrail(b,d,s,center=0){\\n  const start=b.pos.length/3\\n  const x=center+s*RAIL",
+    'offset guardrail placement');
+  replace("  if(d%4===0){",
+    "  if(d%(center?8:4)===0){",
+    'branch guardrail post spacing');
+  replace("    if(d%12===0)railEye(b,d,s)",
+    "    if(!center&&d%12===0)railEye(b,d,s)",
+    'keep branch reflectors independent of the main-road rail survey');
+  const insertAfter="function crownNormals(packet){";
+  const helper=String.raw\`function branchNormals(packet,side){
+  const p=new V(),q=new V(),edge=new V()
+  const {uv,normal}=packet
+  for(let i=0;i<uv.length;i+=2){
+    const x=uv[i],d=uv[i+1]
+    roadPoint(d-1,branchOffset(d-1,side)+x,0,p)
+    roadPoint(d+1,branchOffset(d+1,side)+x,0,q)
+    q.sub(p)
+    const a=heading(d)
+    edge.set(Math.cos(a),bank(d)-.00234*(branchOffset(d,side)+x),Math.sin(a))
+    edge.cross(q).normalize().toArray(normal,i*1.5)
+  }
+}
+function forkSurface(batch,side,start,end){
+  const step=2,n=7
+  let previous=null
+  const first=Math.max(start,BRANCH_START),last=Math.min(end,BRANCH_END)
+  for(let d=first;d<=last;d+=step){
+    const center=branchOffset(d,side),bounds=branchBounds(d,side)
+    if(!bounds){previous=null;continue}
+    const row=[]
+    for(let i=0;i<n;i++){
+      const x=mix(bounds[0],bounds[1],i/(n-1))
+      row.push(batch.vertex(roadPoint(d,center+x,-.00117*x*x),x,d))
+      batch.tone.push(0,0,0)
+      if(previous&&i>0)batch.quad(previous[i-1],previous[i],row[i],row[i-1])
+    }
+    previous=row
+  }
+}
+\`;
+  replace(insertAfter,helper+insertAfter,'branch surface and normals builders');
+  replace("  for(let i=start;i<end;i+=2)fixtures(b,sig,i)",
+    "  for(let i=start;i<end;i+=2)fixtures(b,sig,i)\\n  if(worldStyle==='desert')for(let d=Math.max(start,BRANCH_START);d<Math.min(end,BRANCH_END);d+=2){\\n    for(const side of [-1,1]){\\n      const center=branchOffset(d,side)\\n      if(Math.abs(center)>10.25){guardrail(b,d,1,center);guardrail(b,d,-1,center)}\\n    }\\n  }",
+    'add inner and outer branch guardrails');
+  replace("  for(const [batch,name] of [[road,'road'],[hill,'hill'],[b,'hard'],[sig,'sign']]){",
+    "  if(worldStyle==='desert')for(const side of [-1,1]){\\n    const fork=new Batch()\\n    forkSurface(fork,side,start,end)\\n    const packet=fork.packet()\\n    if(packet){branchNormals(packet,side);data.push({name:side<0?'forkLeft':'forkRight',packet})}\\n  }\\n  for(const [batch,name] of [[road,'road'],[hill,'hill'],[b,'hard'],[sig,'sign']]){",
+    'emit streamed left and right asphalt surfaces');
+  replace("    const mesh=new T.Mesh(geometry,materials[name])\\n    mesh.name=name",
+    "    const forkRoad=name==='forkLeft'||name==='forkRight'\\n    const mesh=new T.Mesh(geometry,forkRoad?materials.road:materials[name])\\n    mesh.name=name",
+    'use STRADA asphalt material for branch roads');
+  replace("    mesh.layers.set(name==='road'?1:name==='stream'?4:0)\\n    mesh.renderOrder=name==='road'?-3:name==='hill'?8:0",
+    "    mesh.layers.set(name==='road'||forkRoad?1:name==='stream'?4:0)\\n    mesh.renderOrder=name==='road'||forkRoad?-3:name==='hill'?8:0",
+    'include branch asphalt in road reflections');
+  write(file,updated);
+}
+
+/* The Desert ground must meet the elevated road deck and all three carriageways. */
+{
+  const {file,content}=read('src/route.js');
+  let updated=content;
+  const needle="    const dunes=(.45+4.8*crest+1.1*Math.max(0,broad))*envelope\\n    return altitude(d)+bank(d)*clamp(l,-32,32)-.12+dunes+ripples*smooth(0,5,distance)";
+  const replacement="    const dunes=(.45+4.8*crest+1.1*Math.max(0,broad))*envelope\\n    const centers=[0,branchOffset(d,-1),branchOffset(d,1)]\\n    let nearest=centers[0],gap=Math.abs(l-nearest)\\n    for(let i=1;i<centers.length;i++){const next=Math.abs(l-centers[i]);if(next<gap){gap=next;nearest=centers[i]}}\\n    const exposed=smooth(5.1,17,gap-PAVE)\\n    return altitude(d)+pathProfile.baseHeight+bank(d)*clamp(l,-32,32)-.12+\\n      (dunes+ripples*smooth(0,5,distance))*exposed";
+  if(!updated.includes(needle))throw new Error('Could not set desert ground height and branch support.');
+  updated=updated.replace(needle,replacement);
+  write(file,updated);
+}
+
+/* Use branch-relative tyre grip and road-edge collision, while preserving the
+   main carriageway's original global coordinates and traffic lane. */
+{
+  const {file,content}=read('src/ride.js');
+  let updated=content;
+  updated=updated.replace("import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'",
+    "import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'\\nimport {roadCenter} from './branch-network.js'");
+  const needle="    const d=s.d-(w.z*cy+w.x*sy),l=s.l+(w.x*cy-w.z*sy)\\n    const previous=abs(w.d-d)<1.5?w.d:d";
+  const replacement="    const d=s.d-(w.z*cy+w.x*sy),worldL=s.l+(w.x*cy-w.z*sy)\\n    const l=worldL-roadCenter(d,worldL)\\n    const previous=abs(w.d-d)<1.5?w.d:d";
+  if(!updated.includes(needle))throw new Error('Could not map tyre footprints onto fork roads.');
+  updated=updated.replace(needle,replacement);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/chassis.js');
+  let updated=content;
+  updated=updated.replace("import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'",
+    "import {bank,clamp,mix,smooth,tunnelShade,LENGTH} from './route.js'\\nimport {trackLocal,trackCurve,trackGrade,trackHeading} from './branch-network.js'");
+  const replacements=[
+    ["  const slope=grade(s.d)\\n  const incline=bank(s.d)-.00234*s.l\\n  const k=curve(s.d)\\n  const rRoad=heading(s.d)",
+     "  const local=trackLocal(s.d,s.l)\\n  const slope=trackGrade(s.d,s.l)\\n  const incline=bank(s.d)-.00234*local\\n  const k=trackCurve(s.d,s.l)\\n  const rRoad=trackHeading(s.d,s.l)"],
+    ["  const pitchGrade=(grade(s.d+2)-grade(s.d-2))*.25",
+     "  const pitchGrade=(trackGrade(s.d+2,s.l)-trackGrade(s.d-2,s.l))*.25"],
+    ["  const preview=curve(s.d+u*(auto ? .138:.103))",
+     "  const preview=trackCurve(s.d+u*(auto ? .138:.103),s.l)"],
+    ["  const rFeed=preview*u*feed/max(.82,1-s.l*preview)",
+     "  const rFeed=preview*u*feed/max(.82,1-local*preview)"],
+    ["  const progress=(forward*cy-right*sy)/(1-s.l*k)",
+     "  const progress=(forward*cy-right*sy)/(1-local*k)"]
+  ];
+  for(const [a,b] of replacements){if(!updated.includes(a))throw new Error('Could not make vehicle physics branch-aware: '+a);updated=updated.replace(a,b)}
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/drive.js');
+  let updated=content;
+  updated=updated.replace("import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'",
+    "import {clamp,stageAt,STAGE,LENGTH} from './route.js'\\nimport {trackHeading} from './branch-network.js'");
+  updated=updated.replace("sector:stageAt(d),entry:d,passes:0,",
+    "sector:stageAt(d),entry:d,passes:0,");
+  if(!updated.includes("prevHeading:heading(d)"))throw new Error('Could not find Drive heading initialiser.');
+  updated=updated.replace("prevHeading:heading(d)","prevHeading:trackHeading(d,l)");
+  if(!updated.includes("this.prevHeading=heading(this.d)"))throw new Error('Could not find Drive heading refresh.');
+  updated=updated.replace("this.prevHeading=heading(this.d)","this.prevHeading=trackHeading(this.d,this.l)");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/contact.js');
+  let updated=content;
+  updated=updated.replace("import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'",
+    "import {LENGTH,RAIL,PAVE,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'\\nimport {roadCenter,trackLocal,trackCurve,trackHeading} from './branch-network.js'");
+  const needle="  const side=s.l<0?-1:1\\n  if(abs(s.l)<1.747)return\\n  const width=roadWidth(s.d,side,rails)";
+  const replacement="  const local=trackLocal(s.d,s.l)\\n  const side=local<0?-1:1\\n  if(abs(local)<1.747)return\\n  const width=roadWidth(s.d,side,rails)";
+  if(!updated.includes(needle))throw new Error('Could not map branch road barriers.');
+  updated=updated.replace(needle,replacement);
+  const pairs=[
+    ["  if(abs(s.l)+upright+2.42*abs(r)+.071<min(PAVE+.057,width))return",
+     "  if(abs(local)+upright+2.42*abs(r)+.071<min(PAVE+.057,width))return"],
+    ["  const k=curve(s.d),scale=1/max(.8,1-k*s.l),arc=k*scale",
+     "  const k=trackCurve(s.d,s.l),scale=1/max(.8,1-k*local),arc=k*scale"],
+    ["    const gap=side*(l-.5*arc*f*f)+width-roadWidth(s.d+f*scale,side,rails)",
+     "    const gap=side*(l-.5*arc*f*f)+width-roadWidth(s.d+f*scale,side,rails)"],
+    ["  const depth=abs(s.l)+extent-width",
+     "  const depth=abs(local)+extent-width"],
+    ["  const angle=heading(s.d),dx=cos(angle),dy=sin(angle)",
+     "  const angle=trackHeading(s.d,s.l),dx=cos(angle),dy=sin(angle)"],
+    ["  const at=heading(along)+side*Math.atan(slope)",
+     "  const at=trackHeading(along,s.l)+side*Math.atan(slope)"]
+  ];
+  for(const [a,b] of pairs){if(!updated.includes(a))throw new Error('Could not adapt branch guardrail contact: '+a);updated=updated.replace(a,b)}
+  write(file,updated);
+}
+
+/* Align the car body and camera to the branch centreline; Passo's original
+   centreline remains unchanged because the branch offset is zero outside Desert. */
+{
+  const {file,content}=read('src/renderer.js');
+  let updated=content;
+  updated=updated.replace("import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix,worldStyle} from './route.js'",
+    "import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix,worldStyle} from './route.js'\\nimport {trackHeading,trackGrade,trackLocal,createBranchSigns} from './branch-network.js'");
+  if(!updated.includes("    this.scene=new T.Scene()"))throw new Error('Could not add interchange direction signs.');
+  updated=updated.replace("    this.scene=new T.Scene()",
+    "    this.scene=new T.Scene()\\n    this.junctionSigns=createBranchSigns()\\n    this.scene.add(this.junctionSigns)");
+  const carNeedle="    const {d,l,vel}=s\\n    const a=heading(d)+(s.yaw||0)\\n    this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))\\n    this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')";
+  const carReplacement="    const {d,l,vel}=s\\n    const local=trackLocal(d,l)\\n    const a=trackHeading(d,l)+(s.yaw||0)\\n    this.car.position.copy(roadPoint(d,l,-.00117*local*local+.009))\\n    this.car.rotation.set(Math.atan(trackGrade(d,l)),-a,Math.atan(bank(d)-.00234*local),'YXZ')";
+  if(!updated.includes(carNeedle))throw new Error('Could not align player vehicle on branch roads.');
+  updated=updated.replace(carNeedle,carReplacement);
+  const camNeedle="    const g=grade(d)\\n    const a=heading(d)";
+  if(!updated.includes(camNeedle))throw new Error('Could not align branch chase camera.');
+  updated=updated.replace(camNeedle,"    const g=trackGrade(d,s.l)\\n    const a=trackHeading(d,s.l)");
+  updated=updated.replace("    const lead=heading(d+12+speed*8)-a",
+    "    const lead=trackHeading(d+12+speed*8,s.l)-a");
+  write(file,updated);
+}
+
+/* Advertise the real 4.6 km branch-and-rejoin network in the world selector. */
+{
+  const {file,content}=read('src/route.js');
+  let updated=content;
+  updated=updated.replace(
+    'A warm, winding asphalt highway through rolling dunes and rocky desert.',
+    'Three connected motorway paths split left, continue straight and right, then rejoin after 4.6 km.'
+  );
+  write(file,updated);
+}
+
+/* Version label. The preceding release is already deployed; this is a new,
+   separately testable update and does not touch Passo Sera's road survey. */
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  const needle="tag.textContent = 'STRADA · v1.19.0';";
+  if(!content.includes(needle))throw new Error('Could not find current v1.19.0 build label.');
+  write(file,content.replace(needle,"tag.textContent = 'STRADA · v1.20.0';"));
+}
+console.log('Applied STRADA v1.20.0: real streamed left/right motorway branches, a continuous straight route, 4.6 km split-and-rejoin junction, branch-aware tyres/steering/barrier physics, overhead direction gantry and grounded desert terrain.');
