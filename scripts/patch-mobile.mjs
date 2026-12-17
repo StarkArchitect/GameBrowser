@@ -1085,4 +1085,117 @@ console.log('Connected the original Private Drive client to the optional hosted 
 }
 console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostics.');
 
+
+/* STRADA v1.15.0 — TYRE STRATEGY & PIT SERVICE */
+{
+  const {file,content}=read('src/drive.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add tyre service to drive.js: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("    this.carId=0\n    this.mode='drive'",
+    "    this.carId=0\n    this.tyreWear=[0,0,0,0]\n    this.tyreTemp=[24,24,24,24]\n    this.tyreCompound=1\n    this.mode='drive'",'initial tyre state');
+  replace("    if(changed&&!this.racing){",
+    "    if(changed){this.tyreWear=[0,0,0,0];this.tyreTemp=[24,24,24,24]}\n    if(changed&&!this.racing){",'replace tyre set when changing car');
+  replace("    if(this.weather!=null)climate(this,this.weather,d)\n    resetChassis(this)",
+    "    if(this.weather!=null)climate(this,this.weather,d)\n    this.tyreWear=[0,0,0,0]\n    this.tyreTemp=[24,24,24,24]\n    resetChassis(this)",'reset tyre state on new drive');
+  replace("  toggleCruise(){",
+    "  serviceTyres(){\n    if(this.racing||this.competing||this.pair||Math.abs(this.vel)>.35)return false\n    this.tyreWear=[0,0,0,0]\n    this.tyreTemp=[24,24,24,24]\n    this.hitHistory.clear()\n    resetChassis(this)\n    this.updateTraffic(0)\n    return true\n  }\n  toggleCruise(){",'pit-service method');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/chassis.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add tyre compounds to chassis physics: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("const GRAVITY=9.81",
+    "const GRAVITY=9.81\nconst compoundDryGrip=[1,1.035,1.085,.96]\nconst compoundWetGrip=[.99,.995,.80,1.15]",
+    'compound grip profiles');
+  replace("  const wet=s.wetness*(1-.54*s.lamps)\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)",
+    "  const wet=s.wetness*(1-.54*s.lamps)\n  const compound=Math.max(0,Math.min(3,s.tyreCompound??1))\n  const compoundGrip=mix(compoundDryGrip[compound],compoundWetGrip[compound],wet)\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*compoundGrip*(1.274-.221*wet)*(pilot?1.065:1)",
+    'apply compound dry and wet grip');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/ride.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add tyre wear physics: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("const skimStart=[33,30.5,34]",
+    "const skimStart=[33,30.5,34]\nconst compoundWear=[.78,1,1.5,.9]\nconst compoundTemp=[58,70,85,52]\nconst compoundWindow=[68,55,44,68]",
+    'compound characteristics');
+  replace("    w.grip=1-.238*w.shoulder-.042*wet*w.paint-loss*w.film-.036*w.stud*wet-.202*w.skim\n    w.drag=",
+    "    w.grip=1-.238*w.shoulder-.042*wet*w.paint-loss*w.film-.036*w.stud*wet-.202*w.skim\n    const compound=Math.max(0,Math.min(3,s.tyreCompound??1))\n    const slip=abs(i<2?(s.frontSlip||0):(s.rearSlip||0))\n    const oldTemp=s.tyreTemp?.[i]??24\n    const targetTemp=clamp(38+speed*.72+max(0,slip-.05)*170+max(0,s.hand||0)*12-wet*18,18,145)\n    const temperature=clamp(oldTemp+(targetTemp-oldTemp)*(1-exp(-dt*(.42+speed*.018))),18,145)\n    s.tyreTemp[i]=temperature\n    const wearWork=max(0,slip-.06)+max(0,s.hand||0)*.12+max(0,s.slipRatio||0)*.025\n    const heatPenalty=temperature>compoundTemp[compound]+compoundWindow[compound]*.5?1.25:1\n    s.tyreWear[i]=clamp((s.tyreWear?.[i]||0)+speed*dt*(.000004+wearWork*.000025)*compoundWear[compound]*heatPenalty,0,1)\n    const thermalGrip=clamp(1-abs(temperature-compoundTemp[compound])/compoundWindow[compound]*.075,.9,1.02)\n    w.grip*=thermalGrip*(1-s.tyreWear[i]*.24)\n    w.drag=",
+    'apply tyre temperature and wear to each wheel');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add tyre strategy menu: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace("row('handling','Chassis setup','sliders')+row('back','Back','left')",
+    "row('handling','Chassis setup','sliders')+row('tyre-strategy','Tyre strategy','tire')+row('back','Back','left')",
+    'link tyre strategy from performance tuning');
+  replace("row('online','Global leaderboards','trophy','LIVE')",
+    "row('online','Global leaderboards','trophy','LIVE')+(!event&&!s.pair&&!this.app.career?.active&&!this.app.rush?.active&&Math.abs(s.vel)<.35?row('pitStop','Pit stop & tyre service','wrench'):'')",
+    'show pit stop only when parked in free drive');
+  replace("online:'Global leaderboards',",
+    "online:'Global leaderboards',tyreStrategy:'Tyre strategy',pitStop:'Pit stop & tyre service',",
+    'tyre and pit-stop page labels');
+
+  const tyreAndPitPages=[
+    "    if(this.page==='pitStop'){",
+    "      const wear=s.tyreWear||[0,0,0,0],temps=s.tyreTemp||[24,24,24,24],wheels=s.ride?.wheels||[]",
+    "      const names=['Front left','Front right','Rear left','Rear right']",
+    "      const tyres=names.map((name,i)=>[name,Math.round((wear[i]||0)*100)+'% wear · '+Math.round(temps[i]||24)+' °C · '+Math.round((wheels[i]?.pressure??1)*100)+'% pressure'])",
+    "      const eligible=!s.racing&&!s.competing&&!s.pair&&!this.app.career?.active&&!this.app.rush?.active&&Math.abs(s.vel)<.35",
+    "      const reason=s.racing||s.competing?'Unavailable during races and time trials.':s.pair?'Unavailable during a private drive.':this.app.career?.active||this.app.rush?.active?'Finish the active challenge before servicing.':Math.abs(s.vel)>=.35?'Bring the car to a complete stop first.':''",
+    "      body='<div class=stack><div class=kicker>SERVICE BAY &nbsp; / &nbsp; '+car.name.toUpperCase()+'</div><div class=subhead>Pit service</div><div class=detail>Replace worn tyres, restore all four pressures, cool the brakes and repair accumulated vehicle damage. Available only while stationary in free drive.</div>'+",
+    "        stats([['Average tyre wear',Math.round(wear.reduce((a,b)=>a+(b||0),0)/4*100)+'%'],['Engine damage',Math.round((s.engineDamage||0)*100)+'%'],['Body wear',Math.round((s.bodyWear||0)*100)+'%'],['Front brake temperature',Math.round(s.ride?.wheels?.[0]?.rotorC||0)+' °C']])+stats(tyres)+(reason?'<div class=detail>'+reason+'</div>':'')+(eligible?row('pitServiceNow','Service vehicle','wrench'):'')+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }",
+    "    if(this.page==='tyre-strategy'){",
+    "      const career=this.app.career",
+    "      const selected=career.compound(s.carId)",
+    "      const profiles=[{name:'Road',dry:'Balanced',wet:'Good',life:'Longest'},{name:'Sport',dry:'High',wet:'Good',life:'Balanced'},{name:'Track',dry:'Maximum',wet:'Limited',life:'Shorter'},{name:'Wet',dry:'Moderate',wet:'Maximum',life:'Long'}]",
+    "      const choices=profiles.map((profile,i)=>row('compound-'+i,profile.name,'#0'+(i+1),i===selected?'FITTED':'FIT')).join('')",
+    "      const wear=s.tyreWear||[0,0,0,0],temps=s.tyreTemp||[24,24,24,24],wheels=s.ride?.wheels||[]",
+    "      const wheelNames=['Front left','Front right','Rear left','Rear right']",
+    "      const tyreStats=wheelNames.map((name,i)=>[name,Math.round((wear[i]||0)*100)+'% wear · '+Math.round(temps[i]||24)+' °C · '+Math.round((wheels[i]?.pressure??1)*100)+'% pressure'])",
+    "      const locked=s.racing||s.competing||!!career.active||!!s.pair||!!this.app.rush?.active",
+    "      body='<div class=stack><div class=kicker>WORKSHOP &nbsp; / &nbsp; TYRE ENGINEERING</div><div class=subhead>Tyre strategy</div><div class=detail>Each compound changes dry/wet grip, operating temperature and tread life. Your choice is saved separately for each car.</div>'+choices+",
+    "        stats([['Current compound',profiles[selected].name],['Dry grip',profiles[selected].dry],['Wet grip',profiles[selected].wet],['Expected life',profiles[selected].life]])+'<div class=kicker>LIVE TYRE CONDITION</div>'+stats(tyreStats)+(locked?'<div class=detail>Tyre changes are locked during races, time trials, career events and private drives.</div>':'')+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join('\\n')+'\\n';
+  replace("    if(this.page==='handling'){\\n",
+    tyreAndPitPages+"    if(this.page==='handling'){\\n",
+    'insert pit and tyre strategy pages');
+
+  const actions=[
+    "    if(name==='pitStop'){this.go('pitStop');return}",
+    "    if(name==='pitServiceNow'){const ok=app.state.serviceTyres();app.hud.toast(ok?'PIT SERVICE COMPLETE · TYRES, BRAKES AND DAMAGE RESTORED':'Stop completely in free drive before servicing.',2.5);this.close();return}",
+    "    if(name==='tyre-strategy'){this.go('tyre-strategy');return}",
+    "    if(name.startsWith('compound-')){const compound=Number(name.slice(9));const result=app.career.setCompound(compound);app.hud.toast(result.reason,2.5);this.build();return}"
+  ].join('\\n')+'\\n';
+  replace("    if(name==='handling'){this.go('handling');return}\\n",
+    actions+"    if(name==='handling'){this.go('handling');return}\\n",
+    'insert tyre and pit actions');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  const updated=content.replaceAll('v1.14.0','v1.15.0');
+  if(updated!==content)write(file,updated);
+}
+console.log('Applied STRADA v1.15.0 tyre compounds, wear physics and pit service.');
+
 console.log('Applied iPhone mobile tune-ups, career progression, physics tuning, sprints, custom races and route worlds.');
