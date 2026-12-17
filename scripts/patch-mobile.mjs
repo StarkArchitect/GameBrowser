@@ -1783,10 +1783,10 @@ export function createBranchSigns(){
     updated=updated.replace(needle,replacement);
   };
   replace("import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp} from './route.js'",
-    "import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp,worldStyle} from './route.js'\\nimport {branchOffset,branchBounds,BRANCH_START,BRANCH_END,BRANCH_HALF} from './branch-network.js'",
+    "import {CHUNK,LENGTH,STAGE,drift,RAIL,PAVE,sidePoint,groundPoint,roadPoint,bank,heading,curve,grade,tunnels,ranges,bridges,towns,noise,random,mix,smooth,clamp,worldStyle} from './route.js'\nimport {branchOffset,branchBounds,BRANCH_START,BRANCH_END,BRANCH_HALF} from './branch-network.js'",
     'route helpers');
-  replace("function guardrail(b,d,s){\\n  const start=b.pos.length/3\\n  const x=s*RAIL",
-    "function guardrail(b,d,s,center=0){\\n  const start=b.pos.length/3\\n  const x=center+s*RAIL",
+  replace("function guardrail(b,d,s){\n  const start=b.pos.length/3\n  const x=s*RAIL",
+    "function guardrail(b,d,s,center=0){\n  const start=b.pos.length/3\n  const x=center+s*RAIL",
     'offset guardrail placement');
   replace("  if(d%4===0){",
     "  if(d%(center?8:4)===0){",
@@ -1795,7 +1795,7 @@ export function createBranchSigns(){
     "    if(!center&&d%12===0)railEye(b,d,s)",
     'keep branch reflectors independent of the main-road rail survey');
   const insertAfter="function crownNormals(packet){";
-  const helper=String.raw\`function branchNormals(packet,side){
+  const helper=String.raw`function branchNormals(packet,side){
   const p=new V(),q=new V(),edge=new V()
   const {uv,normal}=packet
   for(let i=0;i<uv.length;i+=2){
@@ -1825,19 +1825,19 @@ function forkSurface(batch,side,start,end){
     previous=row
   }
 }
-\`;
+`;
   replace(insertAfter,helper+insertAfter,'branch surface and normals builders');
   replace("  for(let i=start;i<end;i+=2)fixtures(b,sig,i)",
-    "  for(let i=start;i<end;i+=2)fixtures(b,sig,i)\\n  if(worldStyle==='desert')for(let d=Math.max(start,BRANCH_START);d<Math.min(end,BRANCH_END);d+=2){\\n    for(const side of [-1,1]){\\n      const center=branchOffset(d,side)\\n      if(Math.abs(center)>10.25){guardrail(b,d,1,center);guardrail(b,d,-1,center)}\\n    }\\n  }",
+    "  for(let i=start;i<end;i+=2)fixtures(b,sig,i)\n  if(worldStyle==='desert')for(let d=Math.max(start,BRANCH_START);d<Math.min(end,BRANCH_END);d+=2){\n    for(const side of [-1,1]){\n      const center=branchOffset(d,side)\n      if(Math.abs(center)>10.25){guardrail(b,d,1,center);guardrail(b,d,-1,center)}\n    }\n  }",
     'add inner and outer branch guardrails');
   replace("  for(const [batch,name] of [[road,'road'],[hill,'hill'],[b,'hard'],[sig,'sign']]){",
-    "  if(worldStyle==='desert')for(const side of [-1,1]){\\n    const fork=new Batch()\\n    forkSurface(fork,side,start,end)\\n    const packet=fork.packet()\\n    if(packet){branchNormals(packet,side);data.push({name:side<0?'forkLeft':'forkRight',packet})}\\n  }\\n  for(const [batch,name] of [[road,'road'],[hill,'hill'],[b,'hard'],[sig,'sign']]){",
+    "  if(worldStyle==='desert')for(const side of [-1,1]){\n    const fork=new Batch()\n    forkSurface(fork,side,start,end)\n    const packet=fork.packet()\n    if(packet){branchNormals(packet,side);data.push({name:side<0?'forkLeft':'forkRight',packet})}\n  }\n  for(const [batch,name] of [[road,'road'],[hill,'hill'],[b,'hard'],[sig,'sign']]){",
     'emit streamed left and right asphalt surfaces');
-  replace("    const mesh=new T.Mesh(geometry,materials[name])\\n    mesh.name=name",
-    "    const forkRoad=name==='forkLeft'||name==='forkRight'\\n    const mesh=new T.Mesh(geometry,forkRoad?materials.road:materials[name])\\n    mesh.name=name",
+  replace("    const mesh=new T.Mesh(geometry,materials[name])\n    mesh.name=name",
+    "    const forkRoad=name==='forkLeft'||name==='forkRight'\n    const mesh=new T.Mesh(geometry,forkRoad?materials.road:materials[name])\n    mesh.name=name",
     'use STRADA asphalt material for branch roads');
-  replace("    mesh.layers.set(name==='road'?1:name==='stream'?4:0)\\n    mesh.renderOrder=name==='road'?-3:name==='hill'?8:0",
-    "    mesh.layers.set(name==='road'||forkRoad?1:name==='stream'?4:0)\\n    mesh.renderOrder=name==='road'||forkRoad?-3:name==='hill'?8:0",
+  replace("    mesh.layers.set(name==='road'?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'?-3:name==='hill'?8:0",
+    "    mesh.layers.set(name==='road'||forkRoad?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'||forkRoad?-3:name==='hill'?8:0",
     'include branch asphalt in road reflections');
   write(file,updated);
 }
@@ -1846,8 +1846,8 @@ function forkSurface(batch,side,start,end){
 {
   const {file,content}=read('src/route.js');
   let updated=content;
-  const needle="    const dunes=(.45+4.8*crest+1.1*Math.max(0,broad))*envelope\\n    return altitude(d)+bank(d)*clamp(l,-32,32)-.12+dunes+ripples*smooth(0,5,distance)";
-  const replacement="    const dunes=(.45+4.8*crest+1.1*Math.max(0,broad))*envelope\\n    const centers=[0,branchOffset(d,-1),branchOffset(d,1)]\\n    let nearest=centers[0],gap=Math.abs(l-nearest)\\n    for(let i=1;i<centers.length;i++){const next=Math.abs(l-centers[i]);if(next<gap){gap=next;nearest=centers[i]}}\\n    const exposed=smooth(5.1,17,gap-PAVE)\\n    return altitude(d)+pathProfile.baseHeight+bank(d)*clamp(l,-32,32)-.12+\\n      (dunes+ripples*smooth(0,5,distance))*exposed";
+  const needle="    const dunes=(.45+4.8*crest+1.1*Math.max(0,broad))*envelope\n    return altitude(d)+bank(d)*clamp(l,-32,32)-.12+dunes+ripples*smooth(0,5,distance)";
+  const replacement="    const dunes=(.45+4.8*crest+1.1*Math.max(0,broad))*envelope\n    const centers=[0,branchOffset(d,-1),branchOffset(d,1)]\n    let nearest=centers[0],gap=Math.abs(l-nearest)\n    for(let i=1;i<centers.length;i++){const next=Math.abs(l-centers[i]);if(next<gap){gap=next;nearest=centers[i]}}\n    const exposed=smooth(5.1,17,gap-PAVE)\n    return altitude(d)+pathProfile.baseHeight+bank(d)*clamp(l,-32,32)-.12+\n      (dunes+ripples*smooth(0,5,distance))*exposed";
   if(!updated.includes(needle))throw new Error('Could not set desert ground height and branch support.');
   updated=updated.replace(needle,replacement);
   write(file,updated);
@@ -1859,9 +1859,9 @@ function forkSurface(batch,side,start,end){
   const {file,content}=read('src/ride.js');
   let updated=content;
   updated=updated.replace("import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'",
-    "import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'\\nimport {roadCenter} from './branch-network.js'");
-  const needle="    const d=s.d-(w.z*cy+w.x*sy),l=s.l+(w.x*cy-w.z*sy)\\n    const previous=abs(w.d-d)<1.5?w.d:d";
-  const replacement="    const d=s.d-(w.z*cy+w.x*sy),worldL=s.l+(w.x*cy-w.z*sy)\\n    const l=worldL-roadCenter(d,worldL)\\n    const previous=abs(w.d-d)<1.5?w.d:d";
+    "import {bridges,clamp,mix,noise,ranges,smooth} from './route.js'\nimport {roadCenter} from './branch-network.js'");
+  const needle="    const d=s.d-(w.z*cy+w.x*sy),l=s.l+(w.x*cy-w.z*sy)\n    const previous=abs(w.d-d)<1.5?w.d:d";
+  const replacement="    const d=s.d-(w.z*cy+w.x*sy),worldL=s.l+(w.x*cy-w.z*sy)\n    const l=worldL-roadCenter(d,worldL)\n    const previous=abs(w.d-d)<1.5?w.d:d";
   if(!updated.includes(needle))throw new Error('Could not map tyre footprints onto fork roads.');
   updated=updated.replace(needle,replacement);
   write(file,updated);
@@ -1870,10 +1870,10 @@ function forkSurface(batch,side,start,end){
   const {file,content}=read('src/chassis.js');
   let updated=content;
   updated=updated.replace("import {bank,clamp,curve,grade,heading,mix,smooth,tunnelShade,LENGTH} from './route.js'",
-    "import {bank,clamp,mix,smooth,tunnelShade,LENGTH} from './route.js'\\nimport {trackLocal,trackCurve,trackGrade,trackHeading} from './branch-network.js'");
+    "import {bank,clamp,mix,smooth,tunnelShade,LENGTH} from './route.js'\nimport {trackLocal,trackCurve,trackGrade,trackHeading} from './branch-network.js'");
   const replacements=[
-    ["  const slope=grade(s.d)\\n  const incline=bank(s.d)-.00234*s.l\\n  const k=curve(s.d)\\n  const rRoad=heading(s.d)",
-     "  const local=trackLocal(s.d,s.l)\\n  const slope=trackGrade(s.d,s.l)\\n  const incline=bank(s.d)-.00234*local\\n  const k=trackCurve(s.d,s.l)\\n  const rRoad=trackHeading(s.d,s.l)"],
+    ["  const slope=grade(s.d)\n  const incline=bank(s.d)-.00234*s.l\n  const k=curve(s.d)\n  const rRoad=heading(s.d)",
+     "  const local=trackLocal(s.d,s.l)\n  const slope=trackGrade(s.d,s.l)\n  const incline=bank(s.d)-.00234*local\n  const k=trackCurve(s.d,s.l)\n  const rRoad=trackHeading(s.d,s.l)"],
     ["  const pitchGrade=(grade(s.d+2)-grade(s.d-2))*.25",
      "  const pitchGrade=(trackGrade(s.d+2,s.l)-trackGrade(s.d-2,s.l))*.25"],
     ["  const preview=curve(s.d+u*(auto ? .138:.103))",
@@ -1890,7 +1890,7 @@ function forkSurface(batch,side,start,end){
   const {file,content}=read('src/drive.js');
   let updated=content;
   updated=updated.replace("import {clamp,heading,stageAt,STAGE,LENGTH} from './route.js'",
-    "import {clamp,stageAt,STAGE,LENGTH} from './route.js'\\nimport {trackHeading} from './branch-network.js'");
+    "import {clamp,stageAt,STAGE,LENGTH} from './route.js'\nimport {trackHeading} from './branch-network.js'");
   updated=updated.replace("sector:stageAt(d),entry:d,passes:0,",
     "sector:stageAt(d),entry:d,passes:0,");
   if(!updated.includes("prevHeading:heading(d)"))throw new Error('Could not find Drive heading initialiser.');
@@ -1903,9 +1903,9 @@ function forkSurface(batch,side,start,end){
   const {file,content}=read('src/contact.js');
   let updated=content;
   updated=updated.replace("import {LENGTH,RAIL,PAVE,heading,curve,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'",
-    "import {LENGTH,RAIL,PAVE,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'\\nimport {roadCenter,trackLocal,trackCurve,trackHeading} from './branch-network.js'");
-  const needle="  const side=s.l<0?-1:1\\n  if(abs(s.l)<1.747)return\\n  const width=roadWidth(s.d,side,rails)";
-  const replacement="  const local=trackLocal(s.d,s.l)\\n  const side=local<0?-1:1\\n  if(abs(local)<1.747)return\\n  const width=roadWidth(s.d,side,rails)";
+    "import {LENGTH,RAIL,PAVE,roadPoint,blend,bridges,tunnels,clamp,smooth} from './route.js'\nimport {roadCenter,trackLocal,trackCurve,trackHeading} from './branch-network.js'");
+  const needle="  const side=s.l<0?-1:1\n  if(abs(s.l)<1.747)return\n  const width=roadWidth(s.d,side,rails)";
+  const replacement="  const local=trackLocal(s.d,s.l)\n  const side=local<0?-1:1\n  if(abs(local)<1.747)return\n  const width=roadWidth(s.d,side,rails)";
   if(!updated.includes(needle))throw new Error('Could not map branch road barriers.');
   updated=updated.replace(needle,replacement);
   const pairs=[
@@ -1932,17 +1932,17 @@ function forkSurface(batch,side,start,end){
   const {file,content}=read('src/renderer.js');
   let updated=content;
   updated=updated.replace("import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix,worldStyle} from './route.js'",
-    "import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix,worldStyle} from './route.js'\\nimport {trackHeading,trackGrade,trackLocal,createBranchSigns} from './branch-network.js'");
+    "import {CHUNK,roadPoint,heading,curve,grade,bank,clamp,smooth,blend,forests,mix,worldStyle} from './route.js'\nimport {trackHeading,trackGrade,trackLocal,createBranchSigns} from './branch-network.js'");
   if(!updated.includes("    this.scene=new T.Scene()"))throw new Error('Could not add interchange direction signs.');
   updated=updated.replace("    this.scene=new T.Scene()",
-    "    this.scene=new T.Scene()\\n    this.junctionSigns=createBranchSigns()\\n    this.scene.add(this.junctionSigns)");
-  const carNeedle="    const {d,l,vel}=s\\n    const a=heading(d)+(s.yaw||0)\\n    this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))\\n    this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')";
-  const carReplacement="    const {d,l,vel}=s\\n    const local=trackLocal(d,l)\\n    const a=trackHeading(d,l)+(s.yaw||0)\\n    this.car.position.copy(roadPoint(d,l,-.00117*local*local+.009))\\n    this.car.rotation.set(Math.atan(trackGrade(d,l)),-a,Math.atan(bank(d)-.00234*local),'YXZ')";
+    "    this.scene=new T.Scene()\n    this.junctionSigns=createBranchSigns()\n    this.scene.add(this.junctionSigns)");
+  const carNeedle="    const {d,l,vel}=s\n    const a=heading(d)+(s.yaw||0)\n    this.car.position.copy(roadPoint(d,l,-.00117*l*l+.009))\n    this.car.rotation.set(Math.atan(grade(d)),-a,Math.atan(bank(d)),'YXZ')";
+  const carReplacement="    const {d,l,vel}=s\n    const local=trackLocal(d,l)\n    const a=trackHeading(d,l)+(s.yaw||0)\n    this.car.position.copy(roadPoint(d,l,-.00117*local*local+.009))\n    this.car.rotation.set(Math.atan(trackGrade(d,l)),-a,Math.atan(bank(d)-.00234*local),'YXZ')";
   if(!updated.includes(carNeedle))throw new Error('Could not align player vehicle on branch roads.');
   updated=updated.replace(carNeedle,carReplacement);
-  const camNeedle="    const g=grade(d)\\n    const a=heading(d)";
+  const camNeedle="    const g=grade(d)\n    const a=heading(d)";
   if(!updated.includes(camNeedle))throw new Error('Could not align branch chase camera.');
-  updated=updated.replace(camNeedle,"    const g=trackGrade(d,s.l)\\n    const a=trackHeading(d,s.l)");
+  updated=updated.replace(camNeedle,"    const g=trackGrade(d,s.l)\n    const a=trackHeading(d,s.l)");
   updated=updated.replace("    const lead=heading(d+12+speed*8)-a",
     "    const lead=trackHeading(d+12+speed*8,s.l)-a");
   write(file,updated);
