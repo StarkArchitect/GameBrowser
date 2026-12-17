@@ -1483,8 +1483,8 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
   replace("  worldName=profile.name;\n  finishName=profile.finish;\n  sections=profile.sections;",
     "  worldName=profile.name;\n  finishName=profile.finish;\n  worldStyle=profile.style||'alpine';\n  sections=profile.sections;",
     'apply world style');
-  replace("   forests=profile.forests;\n   worldSeed=profile.seed;",
-    "   forests=profile.forests;\n   bridges=profile.bridges??originalBridges;\n   tunnels=profile.tunnels??originalTunnels;\n   creeks=profile.creeks??originalCreeks;\n   worldSeed=profile.seed;",
+  replace("  forests=profile.forests;\n  worldSeed=profile.seed;",
+    "  forests=profile.forests;\n  bridges=profile.bridges??originalBridges;\n  tunnels=profile.tunnels??originalTunnels;\n  creeks=profile.creeks??originalCreeks;\n  worldSeed=profile.seed;",
     'switch world-specific road structures');
   replace("  const nodes=initHeading.slice()\n  const rng=random(0xd66e21)\n  let d=999,a=-.196\n  while(d<LENGTH+pad+20){",
     "  const nodes=pathProfile.straight?[[-1700,0],[LENGTH+pad+20,0]]:initHeading.slice()\n  const rng=random(0xd66e21^pathProfile.seed)\n  let d=pathProfile.straight?LENGTH+pad+20:999,a=-.196\n  while(!pathProfile.straight&&d<LENGTH+pad+20){",
