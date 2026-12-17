@@ -1390,7 +1390,7 @@ console.log('Applied iPhone mobile tune-ups, career progression, physics tuning,
     "      body='<div class=stack><div class=kicker>WORKSHOP &nbsp; / &nbsp; '+car.name.toUpperCase()+'</div><div class=subhead>Race engineer</div><div class=detail>Adjust the final drive for acceleration or top speed, move brake bias between the axles, and tune steering response. Settings are saved separately for each car. Tap a setting to cycle it; use controller left/right for finer selection.</div>'+",
     "        row('engineer-finalDrive','Final drive','#01',finalLabels[setup.finalDrive])+row('engineer-brakeBias','Brake bias','#02',brakeLabels[setup.brakeBias])+row('engineer-steeringResponse','Steering response','#03',steeringLabels[setup.steeringResponse])+",
     "        '<div class=kicker>QUICK SETUPS</div>'+presetRows+",
-    "        stats([['Final-drive multiplier',[.92,.96,1,1.04,1.08][setup.finalDrive].toFixed(2)+'×'],['Brake-bias trim',([−2,−1,0,1,2][setup.brakeBias]>0?'+':'')+([−2,−1,0,1,2][setup.brakeBias])+'% front'],['Steering response',Math.round(([.94,.97,1,1.03,1.06][setup.steeringResponse]-1)*100)+'%']])+",
+    "        stats([['Final-drive multiplier',[.92,.96,1,1.04,1.08][setup.finalDrive].toFixed(2)+'×'],['Brake-bias trim',([-2,-1,0,1,2][setup.brakeBias]>0?'+':'')+([-2,-1,0,1,2][setup.brakeBias])+'% front'],['Steering response',Math.round(([.94,.97,1,1.03,1.06][setup.steeringResponse]-1)*100)+'%']])+",
     "        (locked?'<div class=detail>'+locked+'</div>':'<div class=detail>Factory is the unchanged baseline. Changes take effect immediately in free drive and are retained for this car.</div>')+row('back','Back','left')+'</div>'",
     "      footer=backHint",
     "    }"
