@@ -1114,8 +1114,8 @@ console.log('Applied STRADA v1.14.0 EvoFox One S controller setup and diagnostic
   replace("const GRAVITY=9.81",
     "const GRAVITY=9.81\nconst compoundDryGrip=[1,1.035,1.085,.96]\nconst compoundWetGrip=[.99,.995,.80,1.15]",
     'compound grip profiles');
-  replace("  const wet=s.wetness*(1-.54*s.lamps)\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)",
-    "  const wet=s.wetness*(1-.54*s.lamps)\n  const compound=Math.max(0,Math.min(3,s.tyreCompound??1))\n  const compoundGrip=mix(compoundDryGrip[compound],compoundWetGrip[compound],wet)\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*compoundGrip*(1.274-.221*wet)*(pilot?1.065:1)",
+  replace("  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*(1.274-.221*wet)*(pilot?1.065:1)\\n",
+    "  const compound=Math.max(0,Math.min(3,s.tyreCompound??1))\\n  const compoundGrip=mix(compoundDryGrip[compound],compoundWetGrip[compound],wet)\\n  const coefficient=car.grip*(1+.04*(s.tuning?.tyres||0))*compoundGrip*(1.274-.221*wet)*(pilot?1.065:1)\\n",
     'apply compound dry and wet grip');
   write(file,updated);
 }
