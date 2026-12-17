@@ -2005,3 +2005,15 @@ console.log('Applied STRADA v1.20.0: real streamed left/right motorway branches,
   for(const [a,b] of replacements){if(!updated.includes(a))throw new Error('Could not finish branch collision handling: '+a);updated=updated.replace(a,b)}
   write(file,updated);
 }
+
+
+/* STRADA v1.20.2 — PRESERVE ORIGINAL ROAD CAR ROLL */
+{
+  const {file,content}=read('src/renderer.js');
+  let updated=content;
+  const needle="    this.car.rotation.set(Math.atan(trackGrade(d,l)),-a,Math.atan(bank(d)-.00234*local),'YXZ')";
+  const replacement="    const roadRoll=worldStyle==='desert'?bank(d)-.00234*local:bank(d)\n    this.car.rotation.set(Math.atan(trackGrade(d,l)),-a,Math.atan(roadRoll),'YXZ')";
+  if(!updated.includes(needle))throw new Error('Could not preserve the original alpine car-body roll.');
+  updated=updated.replace(needle,replacement);
+  write(file,updated);
+}
