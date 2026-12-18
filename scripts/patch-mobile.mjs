@@ -2565,3 +2565,129 @@ console.log('Applied STRADA v1.26.0: reverted the unstable v1.25 AI traffic rewr
   write(mobileFile,updated);
 }
 console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, added one unified delegated click handler, equalised hit targets, and verified the Driving settings contract.');
+
+
+
+/* STRADA v1.28.0 — TRIP COMPUTER AND PER-CAR RECORDS
+   Tracks real free-drive simulation time, driven distance and peak speed.
+   Stores only personal bests in localStorage, separately for each existing
+   player car. It does not modify vehicle physics, roads, traffic or rendering. */
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+
+  const ctorNeedle="    this.fps=0\n    this.reducedMotion";
+  if(!updated.includes(ctorNeedle))throw new Error('Could not initialise the trip computer in the game constructor.');
+  updated=updated.replace(ctorNeedle,"    this.fps=0\n    this.tripSession={distance:0,elapsed:0,moving:0,topSpeed:0}\n    this.tripRecords=this.loadTripRecords()\n    this.reducedMotion");
+
+  const methodsNeedle="  resetStats(){this.stats={start:0,count:0,steady:0,seconds:0,fast:0,lag:0}}";
+  if(!updated.includes(methodsNeedle))throw new Error('Could not locate the stable statistics method for trip-computer helpers.');
+  const methods=[
+    "  resetTripSession(){this.tripSession={distance:0,elapsed:0,moving:0,topSpeed:0}}",
+    "  loadTripRecords(){",
+    "    const empty=()=>({distance:0,driveTime:0,topSpeed:0})",
+    "    try{",
+    "      const raw=JSON.parse(localStorage.getItem('strada.trip-records.v1')||'null')",
+    "      return Array.from({length:3},(_,i)=>{",
+    "        const v=raw?.[i]||{}",
+    "        return {distance:Number.isFinite(+v.distance)?Math.max(0,+v.distance):0,driveTime:Number.isFinite(+v.driveTime)?Math.max(0,+v.driveTime):0,topSpeed:Number.isFinite(+v.topSpeed)?Math.max(0,+v.topSpeed):0}",
+    "      })",
+    "    }catch{return Array.from({length:3},empty)}",
+    "  }",
+    "  tripSnapshot(){",
+    "    const session=this.tripSession||{distance:0,elapsed:0,moving:0,topSpeed:0}",
+    "    const id=clamp(this.state.carId|0,0,2)",
+    "    const best=this.tripRecords[id]||{distance:0,driveTime:0,topSpeed:0}",
+    "    const next={distance:Math.max(best.distance,session.distance),driveTime:Math.max(best.driveTime,session.elapsed),topSpeed:Math.max(best.topSpeed,session.topSpeed)}",
+    "    if(next.distance!==best.distance||next.driveTime!==best.driveTime||next.topSpeed!==best.topSpeed){",
+    "      this.tripRecords[id]=next",
+    "      try{localStorage.setItem('strada.trip-records.v1',JSON.stringify(this.tripRecords))}catch{}",
+    "    }",
+    "    return {session:{...session},best:{...this.tripRecords[id]}}",
+    "  }",
+    methodsNeedle
+  ].join(String.fromCharCode(10));
+  updated=updated.replace(methodsNeedle,methods);
+
+  const restartNeedle="    this.state.reset(distance,mode)\n";
+  if(!updated.includes(restartNeedle))throw new Error('Could not connect trip records to the state-reset lifecycle.');
+  updated=updated.replace(restartNeedle,"    this.tripSnapshot()\n    this.resetTripSession()\n"+restartNeedle);
+
+  const selectNeedle="    this.state.select(id)\n    this.career?.applyToState()\n    this.prefs.car=id";
+  if(!updated.includes(selectNeedle))throw new Error('Could not locate the per-car selection lifecycle.');
+  updated=updated.replace(selectNeedle,"    this.tripSnapshot()\n    this.state.select(id)\n    this.career?.applyToState()\n    this.resetTripSession()\n    this.prefs.car=id");
+
+  const tickNeedle="        s.tick(input)\n";
+  if(!updated.includes(tickNeedle))throw new Error('Could not find the fixed-step simulation tick for trip tracking.');
+  const tickTracking=[
+    "        if(!s.pair&&s.mode==='drive'){",
+    "          const speed=Math.abs(s.vel)",
+    "          const trip=this.tripSession",
+    "          trip.distance+=speed*TICK",
+    "          trip.elapsed+=TICK",
+    "          if(speed>.5)trip.moving+=TICK",
+    "          if(speed>trip.topSpeed)trip.topSpeed=speed",
+    "        }"
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  updated=updated.replace(tickNeedle,tickNeedle+tickTracking);
+
+  const pagehideNeedle="    const checkpoint=()=>this.state.pair?this.duo.checkpoint():this.journey.checkpoint(this.state,true)";
+  if(!updated.includes(pagehideNeedle))throw new Error('Could not save trip records on page exit.');
+  updated=updated.replace(pagehideNeedle,"    const checkpoint=()=>{this.tripSnapshot();return this.state.pair?this.duo.checkpoint():this.journey.checkpoint(this.state,true)}");
+
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const labelNeedle="settings:'Settings',garage:'Garage'";
+  if(!updated.includes(labelNeedle))throw new Error('Could not add the Trip Computer page title.');
+  updated=updated.replace(labelNeedle,"settings:'Settings',trip:'Trip computer',garage:'Garage'");
+
+  const pauseNeedle="+bookmark+row('route','Route map','pin')+challenge+times+";
+  if(!updated.includes(pauseNeedle))throw new Error('Could not add Trip Computer to the Pause menu.');
+  updated=updated.replace(pauseNeedle,"+bookmark+row('route','Route map','pin')+row('trip','Trip computer','activity')+challenge+times+");
+
+  const pageNeedle="    if(this.page==='garage'){";
+  if(!updated.includes(pageNeedle))throw new Error('Could not find a safe location for the Trip Computer page.');
+  const page=[
+    "    if(this.page==='trip'){",
+    "      const trip=this.app.tripSnapshot()",
+    "      const session=trip.session,best=trip.best",
+    "      const distance=value=>(value/1000*(p.imperial?.621371:1)).toFixed(2)+(p.imperial?' mi':' km')",
+    "      const speed=value=>(value*3.6*(p.imperial?.621371:1)).toFixed(0)+(p.imperial?' mph':' km/h')",
+    "      const duration=value=>{const total=Math.max(0,Math.floor(value||0));const hours=Math.floor(total/3600);const minutes=Math.floor(total%3600/60);const seconds=total%60;return hours?hours+'h '+String(minutes).padStart(2,'0')+'m':minutes+'m '+String(seconds).padStart(2,'0')+'s'}",
+    "      body='<div class=stack><div class=kicker>LIVE DRIVE &nbsp; / &nbsp; '+car.name.toUpperCase()+'</div><div class=subhead>Current trip</div>'+",
+    "        stats([['Distance driven',distance(session.distance)],['Drive time',duration(session.elapsed)],['Moving time',duration(session.moving)],['Average moving speed',session.moving>1?speed(session.distance/session.moving):'—'],['Top speed',speed(session.topSpeed)]])+",
+    "        '<div class=kicker>PERSONAL BESTS &nbsp; / &nbsp; THIS CAR</div>'+",
+    "        stats([['Longest distance',distance(best.distance)],['Longest drive time',duration(best.driveTime)],['Highest top speed',speed(best.topSpeed)]])+",
+    "        '<p class=detail>Records are saved on this device separately for each car. Only free-drive sessions count.</p>'+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  updated=updated.replace(pageNeedle,page+pageNeedle);
+  write(file,updated);
+}
+
+/* v1.28.0 generated-source checks and visible version. */
+{
+  const {file:mainFile,content:main}=read('src/main.js');
+  const {file:menuFile,content:menu}=read('src/menu.js');
+  const {file:settingsFile,content:settings}=read('src/settings.js');
+  if(!main.includes('trip.distance+=speed*TICK')||!main.includes("strada.trip-records.v1"))
+    throw new Error('Trip Computer validation failed: live trip tracking or local record storage is missing.');
+  if(!menu.includes("if(this.page==='trip'){")||!menu.includes("row('trip','Trip computer','activity')"))
+    throw new Error('Trip Computer validation failed: Pause menu entry or page is missing.');
+  if(!settings.includes("['Driving',["))
+    throw new Error('Regression check failed: Driving settings group is missing.');
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.27.0';";
+  const newTag="tag.textContent = 'STRADA · v1.28.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the visible build label to v1.28.0.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.28.0: current-trip statistics and persistent per-car personal bests, using real free-drive simulation ticks only.');
