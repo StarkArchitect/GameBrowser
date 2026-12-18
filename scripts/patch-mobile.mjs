@@ -2637,8 +2637,18 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
   partner=partner.replace('this.partners.has(id)','this.partners.has(key)');
   partner=partner.replace('this.partners.set(id,car)','this.partners.set(key,car)');
   partner=partner.replace('this.partners.get(id)','this.partners.get(key)');
+  if(!partner.includes("const previous=this.partners.get(key)")){
+    const modelNeedle="    if(!this.partners.has(key)){";
+    if(!partner.includes(modelNeedle))throw new Error('Could not add public player model refresh on car change.');
+    partner=partner.replace(modelNeedle,"    const previous=this.partners.get(key)\n    if(previous&&previous.publicCarId!==undefined&&previous.publicCarId!==id){previous.removeFromParent?.();this.partners.delete(key)}\n"+modelNeedle);
+  }
   if(partner.includes('this.partners.has(id)')||!partner.includes('this.partners.has(key)'))
     throw new Error('Could not key remote car models per public player.');
+  if(!partner.includes('car.publicCarId=id')){
+    const setNeedle='      this.partners.set(key,car)';
+    if(!partner.includes(setNeedle))throw new Error('Could not tag the public remote car model.');
+    partner=partner.replace(setNeedle,'      car.publicCarId=id\n'+setNeedle);
+  }
   updated=updated.slice(0,start)+partner+updated.slice(end);
   const listNeedle="    const list=s.nearby??[]";
   if(!updated.includes('const list=[...(s.nearby??[]),...(s.publicPlayers??[])]')){
