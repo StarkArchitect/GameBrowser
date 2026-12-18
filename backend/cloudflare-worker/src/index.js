@@ -201,7 +201,8 @@ function publicFrame(value) {
       !Number.isFinite(row[7]) || row[7] < 0 || row[7] > 24000 ||
       !Number.isFinite(row[8]) || Math.abs(row[8]) > 6 ||
       !Number.isFinite(row[9]) || Math.abs(row[9]) > 140 ||
-      !Array.isArray(row[24]) || row[24].length > 5) return null;
+      !Number.isFinite(row[24]) || row[24] < 0 || row[24] > 1 ||
+      !Array.isArray(row[25]) || row[25].length > 5) return null;
   return { row, d: row[7], l: row[8], car: row[2], sector: Math.min(5, Math.floor(row[7] / 4000)) };
 }
 
