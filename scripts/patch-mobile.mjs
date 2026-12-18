@@ -2565,3 +2565,132 @@ console.log('Applied STRADA v1.26.0: reverted the unstable v1.25 AI traffic rewr
   write(mobileFile,updated);
 }
 console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, added one unified delegated click handler, equalised hit targets, and verified the Driving settings contract.');
+
+
+/* STRADA v1.28.0 — PUBLIC WORLD MULTIPLAYER
+   Public auto-matchmaking is separate from Private Drive. Server rooms are
+   capped at 20 players, remote cars are cosmetic ghosts, and only the eight
+   nearest remote cars are rendered to protect mobile frame time. */
+{
+  const publicSource=fs.readFileSync(new URL('./public-world.js',import.meta.url),'utf8');
+  write(path.join(root,'src/public-world.js'),publicSource);
+}
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  if(!updated.includes("import {PublicWorld} from './public-world.js'")){
+    const duoImport="import {Duo} from './duo.js'\n";
+    if(!updated.includes(duoImport))throw new Error('Could not import the public multiplayer client.');
+    updated=updated.replace(duoImport,duoImport+"import {PublicWorld} from './public-world.js'\n");
+  }
+  if(!updated.includes('this.publicWorld=new PublicWorld(this,staging)')){
+    const duoInstance="    this.duo=new Duo(this,staging)\n";
+    if(!updated.includes(duoInstance))throw new Error('Could not initialise public multiplayer beside Private Drive.');
+    updated=updated.replace(duoInstance,duoInstance+"    this.publicWorld=new PublicWorld(this,staging)\n");
+  }
+  if(!updated.includes('this.publicWorld?.update(now,seconds)')){
+    const inputNeedle="    const input=this.input.read()\n";
+    if(!updated.includes(inputNeedle))throw new Error('Could not attach public multiplayer frame updates.');
+    updated=updated.replace(inputNeedle,inputNeedle+"    this.publicWorld?.update(now,seconds)\n");
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  if(!updated.includes("public:'Public multiplayer'")){
+    const titleNeedle="online:'Global leaderboards',career:'Career'";
+    if(!updated.includes(titleNeedle))throw new Error('Could not add the public multiplayer page title.');
+    updated=updated.replace(titleNeedle,"online:'Global leaderboards',public:'Public multiplayer',career:'Career'");
+  }
+  const pauseNeedle="row('online','Global leaderboards','trophy','LIVE')";
+  if(!updated.includes("row('multiplayer','Multiplayer','users'")){
+    if(!updated.includes(pauseNeedle))throw new Error('Could not add Multiplayer to the Pause menu.');
+    updated=updated.replace(pauseNeedle,pauseNeedle+"+row('multiplayer','Multiplayer','users',this.app.publicWorld?.connected?'ONLINE':'JOIN PUBLIC')");
+  }
+  if(!updated.includes("if(this.page==='public'){")){
+    const page=[
+      "    if(this.page==='public'){",
+      "      body=this.app.publicWorld?.markup()||'<div class=stack><div class=subhead>Public multiplayer unavailable</div><div class=detail>The public world client is not loaded.</div>'+row('back','Back','left')+'</div>'",
+      "      footer=backHint",
+      "    }"
+    ].join(String.fromCharCode(10))+String.fromCharCode(10);
+    const anchor="    if(this.page==='settings'){";
+    if(!updated.includes(anchor))throw new Error('Could not insert the public multiplayer lobby page.');
+    updated=updated.replace(anchor,page+anchor);
+  }
+  if(!updated.includes("if(name==='multiplayer'){app.publicWorld.open();return}")){
+    const actionAnchor="    app.audio.cue('confirm')\n";
+    if(!updated.includes(actionAnchor))throw new Error('Could not connect the Pause Multiplayer action.');
+    updated=updated.replace(actionAnchor,"    if(name==='multiplayer'){app.publicWorld.open();return}\n    if(name.startsWith('public-')){app.publicWorld.act(name.slice(7),step);return}\n"+actionAnchor);
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/renderer.js');
+  let updated=content;
+  const start=updated.indexOf('  partner(t){');
+  const end=updated.indexOf('  updateTraffic(s,orbit',start);
+  if(start<0||end<0)throw new Error('Could not isolate the remote-car renderer for public players.');
+  let partner=updated.slice(start,end);
+  partner=partner.replace('    const id=t.id\n','    const id=t.id,key=t.playerId||id\n');
+  partner=partner.replace('this.partners.has(id)','this.partners.has(key)');
+  partner=partner.replace('this.partners.set(id,car)','this.partners.set(key,car)');
+  partner=partner.replace('this.partners.get(id)','this.partners.get(key)');
+  if(partner.includes('this.partners.has(id)')||!partner.includes('this.partners.has(key)'))
+    throw new Error('Could not key remote car models per public player.');
+  updated=updated.slice(0,start)+partner+updated.slice(end);
+  const listNeedle="    const list=s.nearby??[]";
+  if(!updated.includes('const list=[...(s.nearby??[]),...(s.publicPlayers??[])]')){
+    if(!updated.includes(listNeedle))throw new Error('Could not include nearby public player cars in scene rendering.');
+    updated=updated.replace(listNeedle,'    const list=[...(s.nearby??[]),...(s.publicPlayers??[])]');
+  }
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/road-menu.css');
+  const css=[
+    '/* v1.28.0 PUBLIC WORLD: compact map, lobby counters and nearby driver rows. */',
+    '.publicWorldPanel{gap:12px}',
+    '.publicCounters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}',
+    '.publicCounters>div{min-width:0;padding:10px 7px;border:1px solid #ffffff20;border-radius:9px;background:#ffffff08;display:flex;flex-direction:column;gap:5px}',
+    '.publicCounters b{font:700 clamp(19px,3vw,28px)/1 system-ui;color:#ffc64b}',
+    '.publicCounters span{font:600 9px/1.2 system-ui;letter-spacing:.08em;color:#c9d0d9}',
+    '.publicMap{height:58px;position:relative;margin:4px 3px 0;border-radius:10px;background:linear-gradient(90deg,#182a2c,#253329 35%,#27332e 65%,#192c34);border:1px solid #ffffff25;overflow:hidden}',
+    '.publicMap:before{content:"";position:absolute;left:0;right:0;top:27px;height:4px;background:#a4a9a6;box-shadow:0 0 0 1px #202427}',
+    '.publicMapLine{position:absolute;left:0;right:0;top:29px;height:1px;background:repeating-linear-gradient(90deg,#f4e7bb 0 13px,transparent 13px 22px);z-index:1}',
+    '.publicDot{position:absolute;top:20px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#39c9f4;transform:translateX(-50%);z-index:2;box-shadow:0 0 8px #39c9f4aa}',
+    '.publicDot.self{width:13px;height:13px;top:18px;background:#ffc64b;box-shadow:0 0 10px #ffc64bcc}',
+    '.publicSectorGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}',
+    '.publicSectorGrid>div{display:flex;flex-direction:column;gap:3px;padding:8px;border:1px solid #ffffff18;border-radius:8px;background:#ffffff06;min-width:0}',
+    '.publicSectorGrid b{font-size:11px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}',
+    '.publicSectorGrid span{font-size:10px;color:#bec6d0}',
+    '.publicDriver{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:7px 9px;border-bottom:1px solid #ffffff16;font-size:12px}',
+    '.publicDriver span{color:#c5cbd3;text-align:right;font-size:11px}',
+    '.publicRaceSelect{display:grid;grid-template-columns:44px 1fr 44px;align-items:center;text-align:center;gap:8px}',
+    '.publicRaceSelect button{height:40px;border:1px solid #ffffff25;border-radius:8px;background:#ffffff0b;color:#fff;font-size:22px}',
+    '@media(max-width:620px){.publicCounters b{font-size:19px}.publicCounters span{font-size:8px}.publicSectorGrid b{font-size:10px}}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('v1.28.0 PUBLIC WORLD'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.27.0';";
+  const newTag="tag.textContent = 'STRADA · v1.28.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update public multiplayer release label to v1.28.0.');
+  write(file,updated);
+}
+{
+  const {file:workerFile,content:worker}=read('src/public-world.js');
+  const {file:menuFile,content:menu}=read('src/menu.js');
+  const {file:rendererFile,content:renderer}=read('src/renderer.js');
+  if(!worker.includes("new WebSocket(this.wsUrl())")||!worker.includes("type:'race-queue'"))
+    throw new Error('Public multiplayer client contract validation failed.');
+  if(!menu.includes("row('multiplayer','Multiplayer','users'")||!menu.includes("if(this.page==='public'){"))
+    throw new Error('Public multiplayer menu integration validation failed.');
+  if(!renderer.includes('...(s.publicPlayers??[])')||!renderer.includes('this.partners.has(key)'))
+    throw new Error('Public remote-car rendering validation failed.');
+}
+console.log('Applied STRADA v1.28.0 Public World: auto-matchmaking, sharded 20-player rooms, nearby 3D ghost cars, online route map, and 4 km sector race queue.');
