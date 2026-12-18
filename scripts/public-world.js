@@ -40,6 +40,7 @@ export class PublicWorld {
     this.error=''
     this.online=0
     this.globalOnline=0
+    this.globalPlayers=[]
     this.activeShards=0
     this.sectorCounts=Array(6).fill(0)
     this.players=new Map()
@@ -311,6 +312,7 @@ export class PublicWorld {
       this.globalOnline=Number(result.online)||0
       this.activeShards=Number(result.activeShards)||0
       if(Array.isArray(result.sectors))this.globalSectors=result.sectors
+      if(Array.isArray(result.players))this.globalPlayers=result.players
       if(this.app.menu.page==='public')this.app.menu.build()
     }catch{}
   }
@@ -391,10 +393,19 @@ export class PublicWorld {
     const selected=clamp(this.selectedSector==null?current:this.selectedSector,0,5)
     const players=[...this.players.values()]
     const local={id:this.playerId,name:this.name,d:state.d,l:state.l,sector:current,local:true}
-    const mapPlayers=[...players,local]
-    const dots=mapPlayers.map(player=>{
-      const position=clamp((Number(player.d)||0)/LENGTH*100,0,100)
-      return '<i class="publicDot '+(player.local?'self':'')+'" style="left:'+position.toFixed(2)+'%" title="'+escapeHtml(player.name)+'"></i>'
+    const mapPlayers=this.globalPlayers.length?this.globalPlayers:[...players]
+    if(!mapPlayers.some(player=>player.id===this.playerId))mapPlayers.push(local)
+    const bins=new Map()
+    for(const player of mapPlayers){
+      const bin=clamp(Math.floor((Number(player.d)||0)/200),0,Math.ceil(LENGTH/200)-1)
+      if(!bins.has(bin))bins.set(bin,[])
+      bins.get(bin).push(player)
+    }
+    const dots=[...bins.entries()].map(([bin,group])=>{
+      const position=clamp((bin*200+100)/LENGTH*100,0,100)
+      const self=group.some(player=>player.id===this.playerId)
+      const names=group.slice(0,6).map(player=>player.name).join(', ')
+      return '<i class="publicDot '+(self?'self':'')+'" style="left:'+position.toFixed(2)+'%" title="'+escapeHtml(names)+'">'+(group.length>1?group.length:'')+'</i>'
     }).join('')
     const sectorCards=sections.map((section,index)=>{
       const count=Number((this.globalSectors||this.sectorCounts)[index])||0
