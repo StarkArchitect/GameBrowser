@@ -2608,13 +2608,13 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
   ].join(String.fromCharCode(10));
   updated=updated.replace(methodsNeedle,methods);
 
-  const restartNeedle="  restart(distance=0,mode=this.state.mode){\n    this.state.difficulty=this.prefs.difficulty\n    this.state.reset(distance,mode)";
-  if(!updated.includes(restartNeedle))throw new Error('Could not connect trip records to the restart lifecycle.');
-  updated=updated.replace(restartNeedle,"  restart(distance=0,mode=this.state.mode){\n    this.tripSnapshot()\n    this.resetTripSession()\n    this.state.difficulty=this.prefs.difficulty\n    this.state.reset(distance,mode)");
+  const restartNeedle="    this.state.reset(distance,mode)\\n";
+  if(!updated.includes(restartNeedle))throw new Error('Could not connect trip records to the state-reset lifecycle.');
+  updated=updated.replace(restartNeedle,"    this.tripSnapshot()\\n    this.resetTripSession()\\n"+restartNeedle);
 
-  const selectNeedle="    this.state.select(id)\n    this.prefs.car=id";
-  if(!updated.includes(selectNeedle))throw new Error('Could not reset the per-car trip session when changing cars.');
-  updated=updated.replace(selectNeedle,"    this.tripSnapshot()\n    this.state.select(id)\n    this.resetTripSession()\n    this.prefs.car=id");
+  const selectNeedle="    this.state.select(id)\\n    this.career?.applyToState()\\n    this.prefs.car=id";
+  if(!updated.includes(selectNeedle))throw new Error('Could not locate the per-car selection lifecycle.');
+  updated=updated.replace(selectNeedle,"    this.tripSnapshot()\\n    this.state.select(id)\\n    this.career?.applyToState()\\n    this.resetTripSession()\\n    this.prefs.car=id");
 
   const tickNeedle="        s.tick(input)\n        this.input.feedback.sample(s,TICK)";
   if(!updated.includes(tickNeedle))throw new Error('Could not find the fixed-step simulation loop for trip tracking.');
