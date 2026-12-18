@@ -94,8 +94,13 @@ export class PublicWorld {
     return url.href
   }
   async open(){
+    const state=this.app.state
+    if(state.pair||state.racing||state.competing||this.app.career?.active||this.app.rush?.active){
+      this.app.hud.toast('Finish or leave the current private drive, race or event before joining public multiplayer.',3)
+      return
+    }
     this.manualClose=false
-    this.selectedSector=stageAt(this.app.state.d)
+    this.selectedSector=stageAt(state.d)
     this.app.menu.go('public')
     if(this.connected){this.requestMap();this.refreshGlobalStats();return}
     await this.join()
