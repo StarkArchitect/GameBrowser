@@ -181,7 +181,7 @@ export default {
 
 
 const PUBLIC_ROOM_CAPACITY = 20;
-const PUBLIC_SHARD_HISTORY = 64;
+const PUBLIC_SHARD_HISTORY = 40;
 const PUBLIC_NEARBY_METRES = 1400;
 const PUBLIC_STALE_MS = 12000;
 const PUBLIC_WORLD_SECTORS = 6;
@@ -270,7 +270,10 @@ export class PublicDirectory {
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ playerId, name, tokenHash }),
       });
-      if (response.ok) return json({ ok: true, shard, capacity: PUBLIC_ROOM_CAPACITY });
+      if (response.ok) {
+        await this.state.storage.delete("public_stats_cache");
+        return json({ ok: true, shard, capacity: PUBLIC_ROOM_CAPACITY });
+      }
       if (response.status !== 409 && response.status !== 410) return json({ error: "unavailable" }, 503);
     }
 
@@ -285,10 +288,14 @@ export class PublicDirectory {
     rooms.push(shard);
     if (rooms.length > PUBLIC_SHARD_HISTORY) rooms = rooms.slice(-PUBLIC_SHARD_HISTORY);
     await this.state.storage.put("public_rooms", rooms);
+    await this.state.storage.delete("public_stats_cache");
     return json({ ok: true, shard, capacity: PUBLIC_ROOM_CAPACITY });
   }
 
   async stats() {
+    const now = Date.now();
+    const cached = await this.state.storage.get("public_stats_cache");
+    if (cached?.expiresAt > now && cached.value) return json(cached.value);
     const rooms = await this.state.storage.get("public_rooms") || [];
     let online = 0;
     const sectors = Array(PUBLIC_WORLD_SECTORS).fill(0);
@@ -306,7 +313,9 @@ export class PublicDirectory {
         if (Array.isArray(result.players)) players.push(...result.players);
       } catch {}
     }
-    return json({ ok: true, online, activeShards, sectors, players, maxPlayersPerLobby: PUBLIC_ROOM_CAPACITY, updatedAt: Date.now() });
+    const value = { ok: true, online, activeShards, sectors, players, maxPlayersPerLobby: PUBLIC_ROOM_CAPACITY, updatedAt: now };
+    await this.state.storage.put("public_stats_cache", { value, expiresAt: now + 15000 });
+    return json(value);
   }
 }
 
