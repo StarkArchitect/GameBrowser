@@ -12,7 +12,9 @@
     "bindings": [
       { "name": "DRIVE_ROOMS", "class_name": "DriveRoom" },
       { "name": "CREATE_LIMITER", "class_name": "CreateLimiter" },
-      { "name": "LEADERBOARD", "class_name": "OnlineLeaderboard" }
+      { "name": "LEADERBOARD", "class_name": "OnlineLeaderboard" },
+      { "name": "PUBLIC_DIRECTORY", "class_name": "PublicDirectory" },
+      { "name": "PUBLIC_WORLD", "class_name": "PublicWorld" }
     ]
   },
   "migrations": [
@@ -23,6 +25,10 @@
     {
       "tag": "v2",
       "new_sqlite_classes": ["OnlineLeaderboard"]
+    },
+    {
+      "tag": "v3",
+      "new_sqlite_classes": ["PublicDirectory", "PublicWorld"]
     }
   ]
 }
