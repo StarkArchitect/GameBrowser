@@ -49,7 +49,7 @@ export class PublicWorld {
     this.lastMap=0
     this.lastStats=0
     this.serverOffset=0
-    this.selectedSector=0
+    this.selectedSector=null
     this.queued=false
     this.raceWait=''
     this.pendingRace=null
@@ -95,6 +95,7 @@ export class PublicWorld {
   }
   async open(){
     this.manualClose=false
+    this.selectedSector=stageAt(this.app.state.d)
     this.app.menu.go('public')
     if(this.connected){this.requestMap();this.refreshGlobalStats();return}
     await this.join()
@@ -102,6 +103,8 @@ export class PublicWorld {
   async join(){
     if(!this.available){this.status='Public multiplayer server is not configured for this build';this.app.menu.build();return}
     if(this.busy||this.connected)return
+    this.manualClose=false
+    this.wantOnline=true
     this.busy=true
     this.error=''
     this.status='Finding an open public lobby…'
@@ -122,6 +125,7 @@ export class PublicWorld {
       this.retryCount=0
       this.refreshGlobalStats()
     }catch(error){
+      this.wantOnline=false
       this.error=error?.message||'Connection failed'
       this.status=this.error
       this.busy=false
@@ -353,7 +357,7 @@ export class PublicWorld {
   markup(){
     const state=this.app.state
     const current=stageAt(state.d)
-    const selected=clamp(this.selectedSector||current,0,5)
+    const selected=clamp(this.selectedSector==null?current:this.selectedSector,0,5)
     const players=[...this.players.values()]
     const local={id:this.playerId,name:this.name,d:state.d,l:state.l,sector:current,local:true}
     const mapPlayers=[...players,local]
