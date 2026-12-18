@@ -2431,6 +2431,9 @@ console.log('Applied STRADA v1.24.0: verified removal of the old iOS pointerdown
   const speedReplacement="    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed:desired,tint:localTint(id,variant,Math.floor(rng()*8)),\n    desired,driverStyle,headway:[1.2,1,.9][driverStyle],laneBias:(rng()-.5)*.065,laneWander:[.045,.075,.105][driverStyle],speedWobble:[.78,1,1.16][driverStyle],\n    travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,";
   if(!updated.includes(speedFields))throw new Error('Could not attach the traffic-driver personality values.');
   updated=updated.replace(speedFields,speedReplacement);
+  const initialTarget='throttle:.16,targetSpeed:speed,targetLane:2.021*dir'
+  if(!updated.includes(initialTarget))throw new Error('Could not bind the AI traffic target speed to the new per-driver pace.');
+  updated=updated.replace(initialTarget,'throttle:.16,targetSpeed:desired,targetLane:2.021*dir')
 
   const followNeedle="function follow(gap,speed,leaderSpeed){\n  const safe=7.6+max(0,speed)*.72\n  const stop=sqrt(max(0,(gap-5.62)*13.2+max(0,leaderSpeed)**2))\n  return min(max(0,leaderSpeed+(gap-safe)*.584),stop)\n}";
   const followReplacement="function follow(gap,speed,leaderSpeed,driver){\n  const headway=driver?.headway??1\n  const safe=(7.6+max(0,speed)*.72)*headway\n  const stop=sqrt(max(0,(gap-5.62*headway)*13.2+max(0,leaderSpeed)**2))\n  return min(max(0,leaderSpeed+(gap-safe)*.584),stop)\n}";
