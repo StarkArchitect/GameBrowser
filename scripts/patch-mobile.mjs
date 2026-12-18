@@ -2599,9 +2599,9 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
   const {file,content}=read('src/menu.js');
   let updated=content;
   if(!updated.includes("public:'Public multiplayer'")){
-    const titleNeedle="online:'Global leaderboards',career:'Career'";
+    const titleNeedle="pause:'Pause',";
     if(!updated.includes(titleNeedle))throw new Error('Could not add the public multiplayer page title.');
-    updated=updated.replace(titleNeedle,"online:'Global leaderboards',public:'Public multiplayer',career:'Career'");
+    updated=updated.replace(titleNeedle,"pause:'Pause',public:'Public multiplayer',");
   }
   const pauseNeedle="row('online','Global leaderboards','trophy','LIVE')";
   if(!updated.includes("row('multiplayer','Multiplayer','users'")){
@@ -2615,12 +2615,12 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
       "      footer=backHint",
       "    }"
     ].join(String.fromCharCode(10))+String.fromCharCode(10);
-    const anchor="    if(this.page==='settings'){";
+    const anchor="    if(this.page==='settings'){\n      body=preferenceRows(this.app,labels,this.group)";
     if(!updated.includes(anchor))throw new Error('Could not insert the public multiplayer lobby page.');
     updated=updated.replace(anchor,page+anchor);
   }
   if(!updated.includes("if(name==='multiplayer'){app.publicWorld.open();return}")){
-    const actionAnchor="    app.audio.cue('confirm')\n";
+    const actionAnchor="    if(name==='raceNow'){app.restart(0,'race');return}\n";
     if(!updated.includes(actionAnchor))throw new Error('Could not connect the Pause Multiplayer action.');
     updated=updated.replace(actionAnchor,"    if(name==='multiplayer'){app.publicWorld.open();return}\n    if(name.startsWith('public-')){app.publicWorld.act(name.slice(7),step);return}\n"+actionAnchor);
   }
