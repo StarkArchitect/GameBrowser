@@ -492,6 +492,11 @@ export class PublicWorld {
           finishDistance: (sector + 1) * 4000,
           startAt: now + 7000,
           playerIds: matched.map(item => item.playerId),
+          grid: matched.map((item, index) => ({
+            playerId: item.playerId,
+            lane: index % 2 === 0 ? 1.42 : -1.42,
+            row: Math.floor(index / 2),
+          })),
           results: [],
         };
         await this.state.storage.put("active_race", race);
@@ -549,6 +554,7 @@ export class PublicWorld {
     let attachment;
     try { attachment = socket.deserializeAttachment(); } catch { attachment = null; }
     if (attachment?.authorized) {
+      if (attachment.raceId) await this.finishRace(attachment, 3600, Date.now());
       this.broadcast({ type: "left", now: Date.now(), playerId: attachment.playerId });
     }
     if (code >= 1000 && code < 5000 && ![1004, 1005, 1006, 1015].includes(code)) {
