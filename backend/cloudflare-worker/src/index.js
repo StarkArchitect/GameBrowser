@@ -466,7 +466,7 @@ export class PublicWorld {
         type: "map", now,
         online: players.length,
         sectors: publicSectorCounts(players),
-        players: this.roster(),
+        players: this.roster(attachment.d),
       });
       return;
     }
