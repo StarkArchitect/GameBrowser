@@ -2388,7 +2388,7 @@ console.log('Applied STRADA v1.23.0: direct iOS settings-tab click binding, remo
   const {file,content}=read('src/road-menu.css');
   const css=[
     '/* v1.24.0: touch-first category navigation. */',
-    '@media(pointer:coarse){#overlay.settings .settingTabs{z-index:20}#overlay.settings .settingTabs button{min-height:48px;touch-action:pan-x;position:relative;z-index:21}}'
+    '@media(pointer:coarse){#overlay.settings .settingTabs{z-index:20}#overlay.settings .settingTabs button{min-height:48px;touch-action:manipulation;position:relative;z-index:21}}'
   ].join(String.fromCharCode(10))+String.fromCharCode(10);
   if(!content.includes('v1.24.0: touch-first category navigation'))write(file,content+css);
 }
