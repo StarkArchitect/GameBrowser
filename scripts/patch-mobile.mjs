@@ -2402,3 +2402,90 @@ console.log('Applied STRADA v1.23.0: direct iOS settings-tab click binding, remo
   write(file,updated);
 }
 console.log('Applied STRADA v1.24.0: verified removal of the old iOS pointerdown settings handler and direct pointerup category switching.');
+
+
+/* STRADA v1.25.0 — AI TRAFFIC INTELLIGENCE
+   Add distinct traffic-driver pacing, model-aware speed limits, personalised
+   following gaps and a gentle courtesy yield for manual player overtakes.
+   This only changes simulated traffic agents: no player physics, road geometry,
+   car assets, traffic density preferences or race/private-drive code. */
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+
+  const createNeedle="  const speed=15.71+rng()*7.45\n  const variant=variantAt(id,d,dir)\n";
+  const createReplacement=[
+    "  const variant=variantAt(id,d,dir)",
+    "  const rawSpeed=15.71+rng()*7.45",
+    "  const temperament=rng()",
+    "  const driverStyle=temperament<.25?0:temperament<.78?1:2",
+    "  const driverPace=[.91,1,1.065][driverStyle]",
+    "  const vehiclePace=[1.02,1.08,.92,.96,.91,.82][variant]??1",
+    "  const desired=clamp(rawSpeed*driverPace*vehiclePace,12.5,25.6)",
+    ""
+  ].join(String.fromCharCode(10));
+  if(!updated.includes(createNeedle))throw new Error('Could not locate the traffic vehicle speed initialiser.');
+  updated=updated.replace(createNeedle,createReplacement);
+
+  const speedFields="    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),\n    desired:speed,travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,";
+  const speedReplacement="    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed:desired,tint:localTint(id,variant,Math.floor(rng()*8)),\n    desired,driverStyle,headway:[1.2,1,.9][driverStyle],laneBias:(rng()-.5)*.065,laneWander:[.045,.075,.105][driverStyle],speedWobble:[.78,1,1.16][driverStyle],\n    travel:0,brake:0,coast:0,phase:rng()*6.28,delay:0,passed:false,active:true,";
+  if(!updated.includes(speedFields))throw new Error('Could not attach the traffic-driver personality values.');
+  updated=updated.replace(speedFields,speedReplacement);
+
+  const followNeedle="function follow(gap,speed,leaderSpeed){\n  const safe=7.6+max(0,speed)*.72\n  const stop=sqrt(max(0,(gap-5.62)*13.2+max(0,leaderSpeed)**2))\n  return min(max(0,leaderSpeed+(gap-safe)*.584),stop)\n}";
+  const followReplacement="function follow(gap,speed,leaderSpeed,driver){\n  const headway=driver?.headway??1\n  const safe=(7.6+max(0,speed)*.72)*headway\n  const stop=sqrt(max(0,(gap-5.62*headway)*13.2+max(0,leaderSpeed)**2))\n  return min(max(0,leaderSpeed+(gap-safe)*.584),stop)\n}";
+  if(!updated.includes(followNeedle))throw new Error('Could not locate the traffic-following distance model.');
+  updated=updated.replace(followNeedle,followReplacement);
+
+  const variationNeedle="    const variation=2.12*sin(t.phase+t.d*.00631)\n    let target=min(t.desired+variation,gentle,ranges(t.d,towns,28)?16.9:26.7)\n    let lane=2.033+.103*sin(t.phase+t.d*.0231)";
+  const variationReplacement="    const variation=(1.1+(t.speedWobble??1)*.4)*sin(t.phase+t.d*.00631)\n    let target=min(t.desired+variation,gentle,ranges(t.d,towns,28)?16.9:26.7)\n    let lane=2.033+(t.laneBias??0)+(t.laneWander??.075)*sin(t.phase+t.d*.0231)";
+  if(!updated.includes(variationNeedle))throw new Error('Could not locate traffic speed and lane variation planning.');
+  updated=updated.replace(variationNeedle,variationReplacement);
+
+  const leadFollow="target=min(target,follow(gap,t.speed,lead.speed))";
+  if(!updated.includes(leadFollow))throw new Error('Could not find traffic-to-traffic following call.');
+  updated=updated.replace(leadFollow,"target=min(target,follow(gap,t.speed,lead.speed,t))");
+  const playerFollow="target=min(target,follow(dp,t.speed,s.vel*direction))";
+  if(!updated.includes(playerFollow))throw new Error('Could not find traffic-to-player following call.');
+  updated=updated.replace(playerFollow,"target=min(target,follow(dp,t.speed,s.vel*direction,t))");
+
+  const courtesyNeedle=[
+    "    }else if(dp<=0&&dp>-42&&dx<3.12&&direction>0&&s.vel>t.speed+1.62){",
+    "      // Stay predictable, but leave more room to a faster touring driver.",
+    "      lane=max(lane,2.392)",
+    "    }"
+  ].join(String.fromCharCode(10));
+  const courtesyReplacement=[
+    "    }else if(dp<=0&&dp>-68&&dx<3.55&&direction>0&&s.vel>t.speed+1.35){",
+    "      // Human-driven overtakes receive the same calm courtesy as Cruise:",
+    "      // ease toward the outside and lift slightly without a sharp swerve.",
+    "      const closing=clamp((s.vel-t.speed-1.35)/7,0,1)",
+    "      const proximity=clamp((68+dp)/54,0,1)",
+    "      const yieldAmount=closing*proximity*(t.courtesy??1)",
+    "      lane=max(lane,2.392+.055*yieldAmount)",
+    "      target=min(target,max(0,t.desired-.42*yieldAmount))",
+    "    }"
+  ].join(String.fromCharCode(10));
+  if(!updated.includes(courtesyNeedle))throw new Error('Could not find the current player-overtake courtesy branch.');
+  updated=updated.replace(courtesyNeedle,courtesyReplacement);
+
+  // Keep the courtesy multiplier on every generated car. A neutral default
+  // makes old/local peer objects safe if they ever enter this path.
+  const styleFields="headway:[1.2,1,.9][driverStyle],laneBias:(rng()-.5)*.065,laneWander:[.045,.075,.105][driverStyle],speedWobble:[.78,1,1.16][driverStyle],";
+  if(!updated.includes(styleFields))throw new Error('Could not add the driver courtesy coefficient.');
+  updated=updated.replace(styleFields,styleFields+"courtesy:[1.08,1,.88][driverStyle],");
+
+  write(file,updated);
+}
+
+/* Update the visible release tag. */
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.24.0';";
+  const newTag="tag.textContent = 'STRADA · v1.25.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the STRADA version label to v1.25.0.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.25.0 AI Traffic Intelligence: individual driver styles, vehicle-aware pace, personalised following gaps and courtesy yielding for manual overtakes.');
