@@ -2269,3 +2269,63 @@ console.log('Applied STRADA v1.21.1: lock traffic density and traffic enablement
   write(file,updated);
 }
 console.log('Applied STRADA v1.22.0: touch-first Settings category navigation and read-only live vehicle telemetry. Roads and vehicle physics remain unchanged.');
+
+
+/* STRADA v1.23.0 — DIRECT SETTINGS TAB FIX + TOUCH UI POLISH
+   Remove the v1.22 capture-phase pointerdown handler. It can cancel the
+   synthetic click on iOS. Bind each rendered category button directly and
+   change groups without passing through unrelated menu action guards. */
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const start="    this.root.addEventListener('pointerdown',e=>{\n      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')";
+  const end="    },{capture:true,passive:false})\n";
+  const a=updated.indexOf(start);
+  if(a>=0){
+    const b=updated.indexOf(end,a);
+    if(b<0)throw new Error('Could not find the end of the old iOS settings pointer handler.');
+    updated=updated.slice(0,a)+updated.slice(b+end.length);
+  }
+  const anchor="    this.items=Array.from(this.root.querySelectorAll('.row'))\n";
+  if(!updated.includes(anchor))throw new Error('Could not locate the end of Menu.build() for direct tab binding.');
+  const direct=[
+    "    if(this.page==='settings'){",
+    "      this.root.querySelectorAll('.settingTabs button[data-action^=\"tab-\"]').forEach(tab=>{",
+    "        tab.type='button'",
+    "        tab.addEventListener('click',e=>{",
+    "          e.preventDefault()",
+    "          e.stopPropagation()",
+    "          if(this.page!=='settings')return",
+    "          const index=Number(tab.dataset.action.slice(4))",
+    "          if(!Number.isInteger(index)||!groups[index]||index===this.group)return",
+    "          this.group=index",
+    "          this.index=0",
+    "          this.build()",
+    "          this.app.audio.cue('tap')",
+    "        })",
+    "      })",
+    "    }"
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!updated.includes("tab.addEventListener('click',e=>{"))updated=updated.replace(anchor,anchor+direct);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/road-menu.css');
+  const css=[
+    '/* v1.23.0: make settings category tabs reliable, clear touch targets on iOS. */',
+    '#overlay.settings .settingTabs{position:relative;z-index:5;isolation:isolate}',
+    '#overlay.settings .settingTabs button{flex:1 1 0;min-width:0;touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent;cursor:pointer}',
+    '#overlay.settings .settingTabs button:active{background:#ffffff12}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('v1.23.0: make settings category tabs reliable'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.22.0';";
+  const newTag="tag.textContent = 'STRADA · v1.23.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the build tag to v1.23.0.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.23.0: direct iOS settings-tab click binding, removed click-cancelling pointer handler, and improved touch target reliability.');
