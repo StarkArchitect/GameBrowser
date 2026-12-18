@@ -2669,7 +2669,7 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
     '.publicMap{height:58px;position:relative;margin:4px 3px 0;border-radius:10px;background:linear-gradient(90deg,#182a2c,#253329 35%,#27332e 65%,#192c34);border:1px solid #ffffff25;overflow:hidden}',
     '.publicMap:before{content:"";position:absolute;left:0;right:0;top:27px;height:4px;background:#a4a9a6;box-shadow:0 0 0 1px #202427}',
     '.publicMapLine{position:absolute;left:0;right:0;top:29px;height:1px;background:repeating-linear-gradient(90deg,#f4e7bb 0 13px,transparent 13px 22px);z-index:1}',
-    '.publicDot{position:absolute;top:20px;width:10px;height:10px;border:2px solid #fff;border-radius:50%;background:#39c9f4;transform:translateX(-50%);z-index:2;box-shadow:0 0 8px #39c9f4aa}',
+    '.publicDot{position:absolute;top:20px;min-width:10px;height:10px;padding:0 2px;border:2px solid #fff;border-radius:999px;background:#39c9f4;transform:translateX(-50%);z-index:2;box-shadow:0 0 8px #39c9f4aa;display:flex;align-items:center;justify-content:center;color:#061018;font:700 7px/1 system-ui;white-space:nowrap}',
     '.publicDot.self{width:13px;height:13px;top:18px;background:#ffc64b;box-shadow:0 0 10px #ffc64bcc}',
     '.publicSectorGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}',
     '.publicSectorGrid>div{display:flex;flex-direction:column;gap:3px;padding:8px;border:1px solid #ffffff18;border-radius:8px;background:#ffffff06;min-width:0}',
@@ -2687,7 +2687,7 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
   const {file,content}=read('src/mobile-enhancements.js');
   let updated=content;
   const oldTag="tag.textContent = 'STRADA · v1.27.0';";
-  const newTag="tag.textContent = 'STRADA · v1.28.0';";
+  const newTag="tag.textContent = 'STRADA · v1.28.1';";
   if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
   else if(!updated.includes(newTag))throw new Error('Could not update public multiplayer release label to v1.28.0.');
   write(file,updated);
