@@ -95,8 +95,9 @@ export class PublicWorld {
   }
   async open(){
     const state=this.app.state
-    if(state.pair||state.racing||state.competing||this.app.career?.active||this.app.rush?.active){
-      this.app.hud.toast('Finish or leave the current private drive, race or event before joining public multiplayer.',3)
+    const inPublicRace=this.connected&&!!this.activeRace&&state.mode==='sprint'
+    if(state.pair||(state.racing||state.competing)&&!inPublicRace||this.app.career?.active||this.app.rush?.active){
+      this.app.hud.toast('Finish or leave the current private drive or event before opening public multiplayer.',3)
       return
     }
     this.manualClose=false
@@ -167,6 +168,8 @@ export class PublicWorld {
         if(this.socket===socket)this.socket=null
         this.connected=false
         this.queued=false
+        this.pendingRace=null
+        this.activeRace=null
         this.clearRemote()
         this.players.clear()
         this.app.state.publicPlayers=[]
@@ -358,7 +361,7 @@ export class PublicWorld {
       if(this.queued)this.send({type:'race-cancel'})
       try{this.socket?.close(1000,'Left public drive')}catch{}
       this.socket=null;this.connected=false;this.busy=false;this.queued=false
-      this.players.clear();this.clearRemote();this.app.state.publicPlayers=[]
+      this.players.clear();this.clearRemote();this.pendingRace=null;this.activeRace=null;this.app.state.publicPlayers=[]
       this.status='You left the public lobby'
       this.updatePill()
       this.app.menu.build()
