@@ -2492,3 +2492,26 @@ console.log('Applied STRADA v1.24.0: verified removal of the old iOS pointerdown
   write(file,updated);
 }
 console.log('Applied STRADA v1.25.0 AI Traffic Intelligence: individual driver styles, vehicle-aware pace, personalised following gaps and courtesy yielding for manual overtakes.');
+
+
+/* STRADA v1.25.1 — TRAFFIC INITIALISATION ASSERTION
+   Guard the exact createCar invariant that caused the v1.25 runtime failure:
+   its physical speed and first planned speed must both use the computed
+   per-driver desired value, never the removed legacy variable. */
+{
+  const {file,content}=read('src/traffic.js');
+  if(!content.includes('speed:desired'))throw new Error('Traffic runtime guard: physical speed is not initialized from desired.');
+  if(!content.includes('targetSpeed:desired'))throw new Error('Traffic runtime guard: initial target speed is not initialized from desired.');
+  if(content.includes('targetSpeed:speed'))throw new Error('Traffic runtime guard: stale undefined targetSpeed reference remains.');
+  if(content.includes('    id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:'))throw new Error('Traffic runtime guard: stale legacy speed shorthand remains.');
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.25.0';";
+  const newTag="tag.textContent = 'STRADA · v1.25.1';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not bump visible build label to v1.25.1.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.25.1 runtime guard: ensure generated traffic cars initialise both speed fields from desired.');
