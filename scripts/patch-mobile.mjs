@@ -2329,3 +2329,76 @@ console.log('Applied STRADA v1.22.0: touch-first Settings category navigation an
   write(file,updated);
 }
 console.log('Applied STRADA v1.23.0: direct iOS settings-tab click binding, removed click-cancelling pointer handler, and improved touch target reliability.');
+
+
+/* STRADA v1.24.0 — VERIFIED SETTINGS POINTERUP FIX
+   Make the iOS category switch independent of synthetic click generation.
+   Fail the build if the old pointerdown preventDefault handler survives. */
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+
+  // Remove only the pointerdown listener that targets settings tabs. Do not
+  // touch the separate pointerdown listener used for photo/garage orbiting.
+  const marker="const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')";
+  let removed=0;
+  while(true){
+    const target=updated.indexOf(marker);
+    if(target<0)break;
+    const start=updated.lastIndexOf("    this.root.addEventListener('pointerdown',e=>{",target);
+    const click=updated.indexOf("    this.root.addEventListener('click',e=>{",start);
+    if(start<0||click<0||target>click)throw new Error('Found a settings-tab pointer handler but could not safely locate its listener boundary.');
+    const endToken="    },{capture:true,passive:false})";
+    const end=updated.indexOf(endToken,target);
+    if(end<0||end>click)throw new Error('Could not safely remove the old settings-tab pointerdown listener.');
+    let cutEnd=end+endToken.length;
+    if(updated[cutEnd]==='\n')cutEnd++;
+    updated=updated.slice(0,start)+updated.slice(cutEnd);
+    removed++;
+  }
+  if(updated.includes(marker))throw new Error('Old settings pointerdown handler remains after removal.');
+
+  // The existing element-level click handler remains as the desktop fallback.
+  // On iOS, pointerup performs the category change directly and does not
+  // cancel pointerdown or depend on a synthetic click event.
+  const clickAnchor="    this.root.addEventListener('click',e=>{";
+  if(!updated.includes("this.root.addEventListener('pointerup',e=>{\\n      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')")){
+    const pointerup=[
+      "    this.root.addEventListener('pointerup',e=>{",
+      "      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')",
+      "      if(!tab||this.page!=='settings')return",
+      "      const index=Number(tab.dataset.action.slice(4))",
+      "      if(!Number.isInteger(index)||!groups[index]||index===this.group)return",
+      "      e.stopPropagation()",
+      "      this.group=index",
+      "      this.index=0",
+      "      this.build()",
+      "      this.app.audio.cue('tap')",
+      "    },{capture:true})"
+    ].join(String.fromCharCode(10))+String.fromCharCode(10);
+    if(!updated.includes(clickAnchor))throw new Error('Could not find the menu event registration point for pointerup settings navigation.');
+    updated=updated.replace(clickAnchor,pointerup+clickAnchor);
+  }
+  if(!updated.includes("this.root.addEventListener('pointerup',e=>{"))throw new Error('Verified pointerup settings navigation was not installed.');
+  write(file,updated);
+}
+
+/* Make the tab hit areas generous on touch screens and stamp v1.24.0. */
+{
+  const {file,content}=read('src/road-menu.css');
+  const css=[
+    '/* v1.24.0: touch-first category navigation. */',
+    '@media(pointer:coarse){#overlay.settings .settingTabs{z-index:20}#overlay.settings .settingTabs button{min-height:48px;touch-action:pan-x;position:relative;z-index:21}}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('v1.24.0: touch-first category navigation'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.23.0';";
+  const newTag="tag.textContent = 'STRADA · v1.24.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the visible build tag to v1.24.0.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.24.0: verified removal of the old iOS pointerdown settings handler and direct pointerup category switching.');
