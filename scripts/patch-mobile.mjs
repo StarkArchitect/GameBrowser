@@ -2436,3 +2436,132 @@ console.log('Applied STRADA v1.24.0: verified removal of the old iOS pointerdown
   write(file,updated);
 }
 console.log('Applied STRADA v1.26.0: reverted the unstable v1.25 AI traffic rewrite; retained all pre-v1.25 verified mobile and driving improvements.');
+
+
+/* STRADA v1.27.0 — SINGLE SETTINGS NAVIGATION
+   The settings screen accumulated separate touchup, per-button click, and
+   delegated click navigation patches. Consolidate navigation into one
+   capture-phase delegated click handler so a tab change builds exactly once. */
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const nl=String.fromCharCode(10);
+
+  // Remove the v1.24 pointerup handler. The original orbit-release pointerup
+  // listener is retained; this removes only the handler that targets tabs.
+  const pointerMarker="    this.root.addEventListener('pointerup',e=>{"+nl+
+    "      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')";
+  let pointerStart=updated.indexOf(pointerMarker);
+  if(pointerStart>=0){
+    const pointerEndToken="    },{capture:true})";
+    const pointerEnd=updated.indexOf(pointerEndToken,pointerStart);
+    if(pointerEnd<0)throw new Error('Could not safely remove the old settings pointerup handler.');
+    let end=pointerEnd+pointerEndToken.length;
+    if(updated[end]===String.fromCharCode(10))end++;
+    updated=updated.slice(0,pointerStart)+updated.slice(end);
+  }
+  if(updated.includes("const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')") &&
+     updated.includes("this.root.addEventListener('pointerup',e=>{"))
+    throw new Error('A custom settings pointerup handler remains after cleanup.');
+
+  // Remove v1.23 element-level click callbacks from Menu.build().
+  const direct=[
+    "    if(this.page==='settings'){",
+    "      this.root.querySelectorAll('.settingTabs button[data-action^=\"tab-\"]').forEach(tab=>{",
+    "        tab.type='button'",
+    "        tab.addEventListener('click',e=>{",
+    "          e.preventDefault()",
+    "          e.stopPropagation()",
+    "          if(this.page!=='settings')return",
+    "          const index=Number(tab.dataset.action.slice(4))",
+    "          if(!Number.isInteger(index)||!groups[index]||index===this.group)return",
+    "          this.group=index",
+    "          this.index=0",
+    "          this.build()",
+    "          this.app.audio.cue('tap')",
+    "        })",
+    "      })",
+    "    }"
+  ].join(nl)+nl;
+  if(updated.includes(direct))updated=updated.replace(direct,'');
+  if(updated.includes("tab.addEventListener('click',e=>{"))
+    throw new Error('Per-tab click handler remains after cleanup.');
+
+  // Install one capture-phase click handler before the original menu action
+  // dispatcher. stopImmediatePropagation prevents a second rebuild or the
+  // generic action dispatcher from processing the same tab activation.
+  const clickAnchor="    this.root.addEventListener('click',e=>{";
+  const handler=[
+    "    this.root.addEventListener('click',e=>{",
+    "      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')",
+    "      if(!tab||this.page!=='settings')return",
+    "      const index=Number(tab.dataset.action.slice(4))",
+    "      if(!Number.isInteger(index)||!groups[index])return",
+    "      e.preventDefault()",
+    "      e.stopImmediatePropagation()",
+    "      if(index===this.group)return",
+    "      this.group=index",
+    "      this.index=0",
+    "      try{",
+    "        this.build()",
+    "        this.app.audio.cue('tap')",
+    "      }catch(error){",
+    "        console.error('STRADA settings category render failed:',groups[index]?.[0],error)",
+    "        this.group=0",
+    "        this.index=0",
+    "        this.build()",
+    "      }",
+    "    },true)",
+    ""
+  ].join(nl);
+  if(!updated.includes(clickAnchor))throw new Error('Could not find the original menu click dispatcher.');
+  if(!updated.includes("const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')"))
+    updated=updated.replace(clickAnchor,handler+clickAnchor);
+  if(!updated.includes("this.root.addEventListener('click',e=>{"+nl+
+    "      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')"))
+    throw new Error('Unified settings click handler was not installed.');
+  write(file,updated);
+}
+
+/* Make the group labels explicit non-submit buttons and give all five tabs
+   equal-sized, non-overlapping touch targets. */
+{
+  const {file,content}=read('src/settings.js');
+  let updated=content;
+  const oldMarkup="'<button data-action=\"tab-'+i+'\" aria-pressed=\"'+(i===group)+'\">'+title+'</button>'";
+  const newMarkup="'<button type=\"button\" data-action=\"tab-'+i+'\" aria-pressed=\"'+(i===group)+'\">'+title+'</button>'";
+  if(updated.includes(oldMarkup))updated=updated.replace(oldMarkup,newMarkup);
+  else if(!updated.includes(newMarkup))throw new Error('Could not add explicit button type to settings category tabs.');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/road-menu.css');
+  const css=[
+    '/* v1.27.0: unified settings category hit targets. */',
+    '#overlay.settings .settingTabs{position:relative;z-index:30;isolation:isolate;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:0}',
+    '#overlay.settings .settingTabs button{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;flex:initial;position:relative;z-index:31;touch-action:manipulation;pointer-events:auto;-webkit-tap-highlight-color:transparent;user-select:none}',
+    '#overlay.settings .settingTabs button:active{background:#ffffff18}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('v1.27.0: unified settings category hit targets'))write(file,content+css);
+}
+
+/* Build-time assertions: Driving group, traffic-density label and one
+   navigation dispatcher must all be present in the generated source. */
+{
+  const {file:settingsFile,content:settings}=read('src/settings.js');
+  const {file:menuFile,content:menu}=read('src/menu.js');
+  const {file:mobileFile,content:mobile}=read('src/mobile-enhancements.js');
+  if(!settings.includes("['Driving',[")||!settings.includes("['trafficDensity','Traffic density'"))
+    throw new Error('Settings contract check failed: Driving group or traffic density option is missing.');
+  if(!menu.includes("trafficDensity:['Light','Normal','Heavy']"))
+    throw new Error('Settings contract check failed: traffic density choices are missing.');
+  if(!menu.includes("this.root.addEventListener('click',e=>{"+String.fromCharCode(10)+"      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')"))
+    throw new Error('Settings contract check failed: unified category click handler is missing.');
+  let updated=mobile;
+  const oldTag="tag.textContent = 'STRADA · v1.26.0';";
+  const newTag="tag.textContent = 'STRADA · v1.27.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the visible version tag to v1.27.0.');
+  write(mobileFile,updated);
+}
+console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, added one unified delegated click handler, equalised hit targets, and verified the Driving settings contract.');
