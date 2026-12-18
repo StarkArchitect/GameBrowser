@@ -1,5 +1,5 @@
 import {RoadPair} from './road-pair.js'
-import {worldId,sections,STAGE,LENGTH,stageAt} from './route.js'
+import {worldId,sections,STAGE,LENGTH,stageAt,heading} from './route.js'
 
 const clamp=(n,a,b)=>Math.min(b,Math.max(a,n))
 const escapeHtml=value=>String(value??'').replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]))
@@ -167,7 +167,7 @@ export class PublicWorld {
         if(this.socket===socket)this.socket=null
         this.connected=false
         this.queued=false
-        this.remotes.clear()
+        this.clearRemote()
         this.players.clear()
         this.app.state.publicPlayers=[]
         this.updatePill()
@@ -210,7 +210,7 @@ export class PublicWorld {
     }
     if(message.type==='left'){
       this.players.delete(message.playerId)
-      this.remotes.delete(message.playerId)
+      this.removeRemote(message.playerId)
       this.online=Math.max(0,this.online-1)
       this.updatePill()
       if(this.app.menu.page==='public')this.app.menu.build()
@@ -221,7 +221,7 @@ export class PublicWorld {
       this.sectorCounts=Array.isArray(message.sectors)?message.sectors.slice(0,6):this.sectorCounts
       const incoming=new Set()
       for(const player of message.players||[]){incoming.add(player.id);this.upsertPlayer(player)}
-      for(const id of this.players.keys())if(!incoming.has(id)){this.players.delete(id);this.remotes.delete(id)}
+      for(const id of this.players.keys())if(!incoming.has(id)){this.players.delete(id);this.removeRemote(id)}
       this.updatePill()
       if(this.app.menu.page==='public')this.app.menu.build()
       return
@@ -263,6 +263,19 @@ export class PublicWorld {
     if(!player?.id||player.id===this.playerId)return
     this.players.set(player.id,{...this.players.get(player.id),...player})
     if(typeof player.frame==='string')this.updateRemoteFrame(player.id,player.name,player.frame)
+  }
+  removeRemote(id){
+    const pair=this.remotes.get(id)
+    if(pair?.peer)this.app.game?.trafficPool?.delete(pair.peer)
+    const model=this.app.game?.partners?.get(id)
+    if(model){
+      try{model.removeFromParent?.()}catch{}
+      this.app.game.partners.delete(id)
+    }
+    this.remotes.delete(id)
+  }
+  clearRemote(){
+    for(const id of [...this.remotes.keys()])this.removeRemote(id)
   }
   updateRemoteFrame(id,name,raw){
     let row
@@ -322,8 +335,18 @@ export class PublicWorld {
       const race=this.pendingRace
       this.pendingRace=null
       const distance=clamp(race.distance,0,LENGTH-STAGE)
+      const grid=(race.grid||[]).find(slot=>slot.playerId===this.playerId)
+      const row=clamp(grid?.row||0,0,3)
+      const startDistance=race.sector===5?Math.max(0,distance-row*8):Math.min(LENGTH-STAGE,distance+row*8)
       this.raceWait='Race in progress'
-      this.app.restart(distance,'sprint')
+      this.app.restart(startDistance,'sprint')
+      const state=this.app.state
+      state.l=Number.isFinite(grid?.lane)?grid.lane:1.42
+      state.cruiseLane=state.l
+      state.entry=startDistance
+      state.finishD=Math.min(LENGTH,startDistance+STAGE)
+      state.sector=stageAt(startDistance)
+      state.prevHeading=heading(startDistance)
       this.app.hud.toast('PUBLIC SPRINT · '+sections[race.sector]?.label,2.5)
       if(this.app.menu.page==='public')this.app.menu.build()
     }
@@ -335,7 +358,7 @@ export class PublicWorld {
       if(this.queued)this.send({type:'race-cancel'})
       try{this.socket?.close(1000,'Left public drive')}catch{}
       this.socket=null;this.connected=false;this.busy=false;this.queued=false
-      this.players.clear();this.remotes.clear();this.app.state.publicPlayers=[]
+      this.players.clear();this.clearRemote();this.app.state.publicPlayers=[]
       this.status='You left the public lobby'
       this.updatePill()
       this.app.menu.build()
@@ -394,7 +417,7 @@ export class PublicWorld {
       '<div class="publicRaceSelect"><button data-action="public-sector-prev">‹</button><b>'+escapeHtml(sections[selected]?.label||'Sector '+(selected+1))+'</b><button data-action="public-sector-next">›</button></div>'+
       (this.pendingRace?'<div class="detail">Race matched. Starting soon…</div>':this.raceWait?'<div class="detail">'+escapeHtml(this.raceWait)+'</div>':'')+
       (this.queued?row('race-cancel','Cancel race queue'):row('race','Find racers for this sector'))+
-      (this.lastRaceResults.length?'<div class="kicker">LAST RACE RESULTS</div>'+this.lastRaceResults.map((item,index)=>'<div class="publicDriver"><b>'+(index+1)+'. '+escapeHtml(item.name)+'</b><span>'+Number(item.time).toFixed(2)+' s</span></div>').join(''):'')+
+      (this.lastRaceResults.length?'<div class="kicker">LAST RACE RESULTS</div>'+this.lastRaceResults.map((item,index)=>'<div class="publicDriver"><b>'+(index+1)+'. '+escapeHtml(item.name)+'</b><span>'+(Number(item.time)>=3600?'DNF':Number(item.time).toFixed(2)+' s')+'</span></div>').join(''):'')+
       (this.connected?row('leave','Leave public multiplayer'):row('join','Connect to public multiplayer'))+
       '<div class="detail">Vehicles from other players are lightweight ghost cars: visible and track-positioned, but they do not collide with your car. This protects steering and frame rate in busy lobbies.</div>'+
       '</div>'
