@@ -334,8 +334,8 @@ export class PublicWorld {
       this.send({type:'frame',frame,time:Number(state.timing)||Number(state.time)||0})
       this.lastSend=now
     }
-    if(now-this.lastMap>=2600)this.requestMap()
-    if(this.app.menu.page==='public'&&now-this.lastStats>18000)this.refreshGlobalStats()
+    if(this.app.menu.page==='public'&&now-this.lastMap>=15000)this.requestMap()
+    if(this.app.menu.page==='public'&&now-this.lastStats>60000)this.refreshGlobalStats()
     if(this.pendingRace&&this.clock()>=this.pendingRace.startAt){
       const race=this.pendingRace
       this.pendingRace=null
