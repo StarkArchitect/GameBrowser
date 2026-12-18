@@ -2606,7 +2606,7 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
   const pauseNeedle="row('online','Global leaderboards','trophy','LIVE')";
   if(!updated.includes("row('multiplayer','Multiplayer','users'")){
     if(!updated.includes(pauseNeedle))throw new Error('Could not add Multiplayer to the Pause menu.');
-    updated=updated.replace(pauseNeedle,pauseNeedle+"+row('multiplayer','Multiplayer','users',this.app.publicWorld?.connected?'ONLINE':'JOIN PUBLIC')");
+    updated=updated.replace(pauseNeedle,pauseNeedle+"+(!event&&!s.pair&&this.app.publicWorld?.available?row('multiplayer','Multiplayer','users',this.app.publicWorld?.connected?'ONLINE':'JOIN PUBLIC'):'')");
   }
   if(!updated.includes("if(this.page==='public'){")){
     const page=[
