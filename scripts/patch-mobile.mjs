@@ -2198,7 +2198,7 @@ console.log('Applied STRADA v1.21.1: lock traffic density and traffic enablement
       "      this.build()",
       "      this.app.audio.cue('tap')",
       "    },{capture:true,passive:false})"
-    ].join('\\n')+'\\n';
+    ].join(String.fromCharCode(10))+String.fromCharCode(10);
     updated=updated.replace(clickNeedle,touchTabs+clickNeedle);
   }
 
@@ -2239,7 +2239,7 @@ console.log('Applied STRADA v1.21.1: lock traffic density and traffic enablement
       "        row('back','Back','left')+'</div>'",
       "      footer=backHint",
       "    }"
-    ].join('\\n')+'\\n';
+    ].join(String.fromCharCode(10))+String.fromCharCode(10);
     const settingsNeedle="    if(this.page==='settings'){";
     if(!updated.includes(settingsNeedle))throw new Error('Could not insert the vehicle telemetry page.');
     updated=updated.replace(settingsNeedle,page+settingsNeedle);
@@ -2248,11 +2248,11 @@ console.log('Applied STRADA v1.21.1: lock traffic density and traffic enablement
   if(!updated.includes("if(name==='telemetry'){this.go('telemetry');return}")){
     const actionNeedle="    if(name==='engineering'){this.go('engineering');return}";
     if(updated.includes(actionNeedle))
-      updated=updated.replace(actionNeedle,"    if(name==='telemetry'){this.go('telemetry');return}\\n"+actionNeedle);
+      updated=updated.replace(actionNeedle,"    if(name==='telemetry'){this.go('telemetry');return}"+String.fromCharCode(10)+actionNeedle);
     else {
       const actionNeedle2="    if(name==='career'){this.go('career');return}";
       if(!updated.includes(actionNeedle2))throw new Error('Could not route the telemetry menu action.');
-      updated=updated.replace(actionNeedle2,"    if(name==='telemetry'){this.go('telemetry');return}\\n"+actionNeedle2);
+      updated=updated.replace(actionNeedle2,"    if(name==='telemetry'){this.go('telemetry');return}"+String.fromCharCode(10)+actionNeedle2);
     }
   }
   write(file,updated);
