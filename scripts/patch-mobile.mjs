@@ -2173,3 +2173,99 @@ console.log('Applied STRADA v1.21.0: saved Light / Normal / Heavy traffic densit
   write(file,updated);
 }
 console.log('Applied STRADA v1.21.1: lock traffic density and traffic enablement while Rush Hour Survival is active.');
+
+
+/* STRADA v1.22.0 — SETTINGS TOUCH FIX + LIVE TELEMETRY
+   Touch-first settings category navigation and a read-only telemetry page.
+   No road, vehicle, or physics values are modified. */
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const clickNeedle="    this.root.addEventListener('click',e=>{";
+  if(!updated.includes(clickNeedle))throw new Error('Could not locate the menu click handler for the settings-tab fix.');
+  if(!updated.includes("const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')")){
+    const touchTabs=[
+      "    this.root.addEventListener('pointerdown',e=>{",
+      "      const tab=e.target?.closest?.('.settingTabs button[data-action^=\"tab-\"]')",
+      "      if(!tab||this.page!=='settings')return",
+      "      const index=Number(tab.dataset.action.slice(4))",
+      "      if(!Number.isInteger(index)||!groups[index])return",
+      "      e.preventDefault()",
+      "      e.stopPropagation()",
+      "      if(index===this.group)return",
+      "      this.group=index",
+      "      this.index=0",
+      "      this.build()",
+      "      this.app.audio.cue('tap')",
+      "    },{capture:true,passive:false})"
+    ].join('\\n')+'\\n';
+    updated=updated.replace(clickNeedle,touchTabs+clickNeedle);
+  }
+
+  if(!updated.includes("telemetry:'Live vehicle telemetry'")){
+    if(!updated.includes("const labelsMap={"))throw new Error('Could not label the live telemetry page.');
+    updated=updated.replace("const labelsMap={","const labelsMap={telemetry:'Live vehicle telemetry',");
+  }
+  if(!updated.includes("row('telemetry','Live telemetry','activity')")){
+    const tuningRow="row('tuning','Performance tuning','tune')";
+    if(!updated.includes(tuningRow))throw new Error('Could not add Live telemetry to the Pause menu.');
+    updated=updated.replace(tuningRow,tuningRow+"+row('telemetry','Live telemetry','activity')");
+  }
+
+  if(!updated.includes("if(this.page==='telemetry'){")){
+    const page=[
+      "    if(this.page==='telemetry'){",
+      "      const wheels=s.ride?.wheels||[]",
+      "      const average=key=>wheels.length?wheels.reduce((total,w)=>total+(Number(w[key])||0),0)/wheels.length:0",
+      "      const wear=Array.isArray(s.tyreWear)?s.tyreWear:[]",
+      "      const temps=Array.isArray(s.tyreTemp)?s.tyreTemp:[]",
+      "      const mean=values=>values.length?values.reduce((total,value)=>total+(Number(value)||0),0)/values.length:0",
+      "      const fuelCapacity=Math.max(1,Number(s.fuelCapacity)||50)",
+      "      const fuel=clamp(Number.isFinite(s.fuel)?s.fuel:fuelCapacity,0,fuelCapacity)",
+      "      const fuelEconomy=s.fuelDistance>.35?clamp((s.fuelUsed/Math.max(.01,s.fuelDistance))*100,4,42):0",
+      "      const range=fuelEconomy>0?Math.round(fuel*100/fuelEconomy*(p.imperial?.621371:1)):'—'",
+      "      const distanceUnit=p.imperial?'mi':'km'",
+      "      const wearValue=wear.length?Math.round(mean(wear)*100)+'%':'—'",
+      "      const tyreTemp=temps.length?Math.round(mean(temps))+' °C':'—'",
+      "      const brakeTemp=wheels.length?Math.round(average('rotorC'))+' °C':'—'",
+      "      const pressure=wheels.length?Math.round(average('pressure')*100)+'%':'—'",
+      "      const frontSlip=(Math.abs(s.frontSlip||0)*180/Math.PI).toFixed(1)+'°'",
+      "      const rearSlip=(Math.abs(s.rearSlip||0)*180/Math.PI).toFixed(1)+'°'",
+      "      const lateralG=(Math.abs(s.ay||0)/9.81).toFixed(2)+' G'",
+      "      const longitudinalG=(Math.abs(s.ax||0)/9.81).toFixed(2)+' G'",
+      "      const fuelText=fuel.toFixed(1)+' / '+fuelCapacity.toFixed(0)+' L'",
+      "      body='<div class=stack><div class=kicker>LIVE DATA &nbsp; / &nbsp; '+car.name.toUpperCase()+'</div><div class=subhead>Vehicle telemetry</div><div class=detail>Read-only measurements from the current drive. Tyre, brake and G-force readings update as the car moves.</div>'+",
+      "        stats([['Fuel remaining',fuelText],['Estimated range',range==='—'?'Learning fuel economy':range+' '+distanceUnit],['Average tyre wear',wearValue],['Average tyre temperature',tyreTemp],['Average brake disc temperature',brakeTemp],['Average tyre pressure',pressure],['Lateral / longitudinal G',lateralG+' / '+longitudinalG],['Front / rear slip',frontSlip+' / '+rearSlip],['ABS / TCS',Math.round((s.abs||0)*100)+'% / '+Math.round((s.tcs||0)*100)+'%']])+",
+      "        row('back','Back','left')+'</div>'",
+      "      footer=backHint",
+      "    }"
+    ].join('\\n')+'\\n';
+    const settingsNeedle="    if(this.page==='settings'){";
+    if(!updated.includes(settingsNeedle))throw new Error('Could not insert the vehicle telemetry page.');
+    updated=updated.replace(settingsNeedle,page+settingsNeedle);
+  }
+
+  if(!updated.includes("if(name==='telemetry'){this.go('telemetry');return}")){
+    const actionNeedle="    if(name==='engineering'){this.go('engineering');return}";
+    if(updated.includes(actionNeedle))
+      updated=updated.replace(actionNeedle,"    if(name==='telemetry'){this.go('telemetry');return}\\n"+actionNeedle);
+    else {
+      const actionNeedle2="    if(name==='career'){this.go('career');return}";
+      if(!updated.includes(actionNeedle2))throw new Error('Could not route the telemetry menu action.');
+      updated=updated.replace(actionNeedle2,"    if(name==='telemetry'){this.go('telemetry');return}\\n"+actionNeedle2);
+    }
+  }
+  write(file,updated);
+}
+
+/* Version label for the touch fix and live telemetry release. */
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.21.1';";
+  const newTag="tag.textContent = 'STRADA · v1.22.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the STRADA version label to v1.22.0.');
+  write(file,updated);
+}
+console.log('Applied STRADA v1.22.0: touch-first Settings category navigation and read-only live vehicle telemetry. Roads and vehicle physics remain unchanged.');
