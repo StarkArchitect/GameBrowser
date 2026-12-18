@@ -292,6 +292,7 @@ export class PublicDirectory {
     const rooms = await this.state.storage.get("public_rooms") || [];
     let online = 0;
     const sectors = Array(PUBLIC_WORLD_SECTORS).fill(0);
+    const players = [];
     let activeShards = 0;
     for (const shard of rooms.slice(-PUBLIC_SHARD_HISTORY)) {
       try {
@@ -302,9 +303,10 @@ export class PublicDirectory {
         online += Number(result.online) || 0;
         if ((Number(result.online) || 0) > 0) activeShards++;
         for (let i = 0; i < sectors.length; i++) sectors[i] += Number(result.sectors?.[i]) || 0;
+        if (Array.isArray(result.players)) players.push(...result.players);
       } catch {}
     }
-    return json({ ok: true, online, activeShards, sectors, maxPlayersPerLobby: PUBLIC_ROOM_CAPACITY, updatedAt: Date.now() });
+    return json({ ok: true, online, activeShards, sectors, players, maxPlayersPerLobby: PUBLIC_ROOM_CAPACITY, updatedAt: Date.now() });
   }
 }
 
@@ -319,7 +321,7 @@ export class PublicWorld {
     if (url.pathname === "/reserve" && request.method === "POST") return this.reserve(request);
     if (url.pathname === "/stats" && request.method === "GET") {
       const players = publicRecords(this.state);
-      return json({ online: players.length, sectors: publicSectorCounts(players) });
+      return json({ online: players.length, sectors: publicSectorCounts(players), players: players.map(player => publicMapRecord(player, false)) });
     }
     if (url.pathname !== "/socket" || request.method !== "GET" ||
         request.headers.get("Upgrade")?.toLowerCase() !== "websocket") return json({ error: "websocket_required" }, 426);
