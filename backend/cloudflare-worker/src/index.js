@@ -68,7 +68,7 @@ export default {
       } catch {
         return json({ error: "request" }, 400, cors);
       }
-      const worlds = ["passo", "blackpine", "riviera", "desert", "ocean", "highway"];
+      const worlds = ["passo", "blackpine", "riviera", "desert", "ocean"];
       const playerId = String(body?.playerId || "");
       const name = normalizeCallsign(body?.name);
       if (!worlds.includes(body?.world) || !/^[a-f0-9-]{36}$/.test(playerId) ||
@@ -88,7 +88,7 @@ export default {
     if (url.pathname === "/api/public/stats") {
       if (request.method !== "GET") return json({ error: "request" }, 405, cors);
       const world = url.searchParams.get("world") || "";
-      if (!["passo", "blackpine", "riviera", "desert", "ocean", "highway"].includes(world)) return json({ error: "request" }, 400, cors);
+      if (!["passo", "blackpine", "riviera", "desert", "ocean"].includes(world)) return json({ error: "request" }, 400, cors);
       const directory = env.PUBLIC_DIRECTORY.get(env.PUBLIC_DIRECTORY.idFromName(world));
       const response = await directory.fetch("https://public-directory.internal/stats", { method: "GET" });
       return new Response(response.body, {
@@ -919,7 +919,7 @@ export class OnlineLeaderboard {
     const sectorValue = body?.sector ?? url.searchParams.get("sector");
     const sector = mode === "sprint" ? Number(sectorValue) : -1;
     if (!["rush", "trial", "sprint"].includes(mode)) return null;
-    if (!["passo", "blackpine", "riviera", "highway"].includes(world)) return null;
+    if (!["passo", "blackpine", "riviera"].includes(world)) return null;
     if (mode === "sprint" && (!Number.isInteger(sector) || sector < 0 || sector > 5)) return null;
     return { mode, world, sector };
   }
