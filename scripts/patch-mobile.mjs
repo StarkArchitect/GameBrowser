@@ -3032,3 +3032,360 @@ console.log('Applied STRADA v1.29.2: repaired the Driving settings array separat
     throw new Error('Visible STRADA v1.30.0 build label is missing.');
 }
 console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, oncoming-lane clearance checks, town/curve restrictions, passing-lane occupancy checks, and automatic lane rejoining.');
+
+
+/* STRADA v1.31.0 — FOUR-LANE EXPRESSWAY
+   A separate 24 km motorway world. Each direction has its own two-lane
+   carriageway, full STRADA asphalt materials, a protected median, proper
+   local road physics, traffic lanes, map ribbons and multiplayer routing.
+   Existing Alpine, Desert and Ocean road geometry stays on its old code path. */
+{
+  const must=(source,needle,replacement,label)=>{
+    if(!source.includes(needle))throw new Error('Four-Lane Expressway patch failed: '+label);
+    return source.replace(needle,replacement);
+  };
+  const {file,content}=read('src/route.js');
+  let updated=content;
+  updated=must(updated,
+    "  ocean:{\n    name:'Ocean Mega Bridge',finish:'Blue Horizon',seed:0x2d6f95,turning:.1,altitude:0,relief:.02,rockiness:0,style:'ocean',straight:true,baseHeight:14,\n    sections:makeSections(['Harbour Departure','Open Water','North Span','Deep Blue Crossing','Ocean Approach','Blue Horizon']),\n    towns:[],forests:[],bridges:[],tunnels:[],creeks:[]\n  }\n};\nexport const worldOptions=Object.freeze([",
+    "  ocean:{\n    name:'Ocean Mega Bridge',finish:'Blue Horizon',seed:0x2d6f95,turning:.1,altitude:0,relief:.02,rockiness:0,style:'ocean',straight:true,baseHeight:14,\n    sections:makeSections(['Harbour Departure','Open Water','North Span','Deep Blue Crossing','Ocean Approach','Blue Horizon']),\n    towns:[],forests:[],bridges:[],tunnels:[],creeks:[]\n  },\n  highway:{\n    name:'Four-Lane Expressway',finish:'South Gate',seed:0x35ac71,turning:0,altitude:0,relief:.045,rockiness:0,style:'highway',straight:true,baseHeight:2.4,\n    sections:makeSections(['North Entry','Open Plains','Twin Carriageway','High-Speed Section','South Approach','South Gate']),\n    towns:[],forests:[],bridges:[],tunnels:[],creeks:[]\n  }\n};\nexport const worldOptions=Object.freeze([",
+    'add independent four-lane route profile');
+  updated=must(updated,
+    "  {id:'ocean',name:'Ocean Mega Bridge',description:'A long, nearly straight elevated motorway crossing open water on concrete piers.'}\n]);",
+    "  {id:'ocean',name:'Ocean Mega Bridge',description:'A long, nearly straight elevated motorway crossing open water on concrete piers.'},\n  {id:'highway',name:'Four-Lane Expressway',description:'A 24 km straight motorway with two separated lanes in each direction and a protected central median.'}\n]);",
+    'add Four-Lane Expressway world selector item');
+  updated=must(updated,
+    "export function terrainHeight(d,l){\n  if(pathProfile.style==='ocean')return -7.28",
+    "export function terrainHeight(d,l){\n  if(pathProfile.style==='highway'){\n    const center=l>=0?5.3:-5.3\n    const local=Math.abs(l-center),distance=Math.max(0,local-4.585)\n    const field=.028*Math.sin(d*.033+l*.19)+.018*Math.sin(d*.091-l*.27)\n    const median=.085*(1-smooth(.08,.72,Math.abs(l)))\n    return altitude(d)+bank(d)*clamp(l,-32,32)-.14+median-Math.min(2.6,distance*.135)+field\n  }\n  if(pathProfile.style==='ocean')return -7.28",
+    'add flat embanked highway terrain');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/branch-network.js');
+  let updated=content;
+  const must=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Four-lane road-centre patch failed: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  must('export const BRANCH_HALF=4.585',
+    'export const BRANCH_HALF=4.585\nexport const HIGHWAY_CENTER=5.3',
+    'shared carriageway centre offset');
+  must("export function roadCenter(d,l){\n  if(worldStyle!=='desert')return 0",
+    "export function roadCenter(d,l){\n  if(worldStyle==='highway')return l>=0?HIGHWAY_CENTER:-HIGHWAY_CENTER\n  if(worldStyle!=='desert')return 0",
+    'nearest motorway carriageway selection');
+  must("  root.name='Desert Highway · three-way direction gantry'\n  if(worldStyle!=='desert')return root",
+    "  if(worldStyle==='highway'){\n    root.name='Four-Lane Expressway · direction gantry'\n    const d=620,p=roadPoint(d,0)\n    root.position.copy(p)\n    root.rotation.y=-heading(d)\n    const steel=new T.MeshStandardMaterial({color:0x727c80,metalness:.72,roughness:.38})\n    const dark=new T.MeshStandardMaterial({color:0x202a2d,metalness:.48,roughness:.5})\n    const beam=new T.Mesh(new T.BoxGeometry(22,.28,.32),steel)\n    beam.position.set(0,7.15,0);root.add(beam)\n    for(const x of [-10.35,10.35]){\n      const post=new T.Mesh(new T.BoxGeometry(.28,7.15,.3),steel)\n      post.position.set(x,3.57,0);root.add(post)\n      const foot=new T.Mesh(new T.BoxGeometry(.82,.32,.86),dark)\n      foot.position.set(x,.16,0);root.add(foot)\n    }\n    for(const [x,title,subtitle] of [[-HIGHWAY_CENTER,'NORTHBOUND','2 LANES · 100 KM/H'],[HIGHWAY_CENTER,'SOUTHBOUND','2 LANES · 100 KM/H']]){\n      const body=new T.Mesh(new T.BoxGeometry(4.72,1.45,.16),dark)\n      body.position.set(x,6.05,0);root.add(body)\n      const face=new T.Mesh(new T.PlaneGeometry(4.62,1.35),\n        new T.MeshBasicMaterial({map:panelTexture(title,subtitle,'straight'),side:T.DoubleSide,toneMapped:false}))\n      face.position.set(x,6.05,.086);root.add(face)\n    }\n    root.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;o.layers.enable(1)}})\n    return root\n  }\n  root.name='Desert Highway · three-way direction gantry'\n  if(worldStyle!=='desert')return root",
+    'add overhead two-carriageway sign gantry');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/road.js');
+  let updated=content;
+  const must=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Four-lane road mesh patch failed: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  must("import {branchOffset,branchBounds,BRANCH_START,BRANCH_END,BRANCH_HALF} from './branch-network.js'",
+    "import {branchOffset,branchBounds,BRANCH_START,BRANCH_END,BRANCH_HALF,HIGHWAY_CENTER} from './branch-network.js'",
+    'highway geometry offset import');
+  must("function vergePoint(d,l){",
+    "function highwayNormals(packet,center){\n  const p=new V(),q=new V(),edge=new V()\n  const {uv,normal}=packet\n  for(let i=0;i<uv.length;i+=2){\n    const x=uv[i],d=uv[i+1],a=heading(d)\n    roadPoint(d-1,center+x,0,p)\n    roadPoint(d+1,center+x,0,q)\n    q.sub(p)\n    edge.set(Math.cos(a),bank(d)-.00234*(center+x),Math.sin(a))\n    edge.cross(q).normalize().toArray(normal,i*1.5)\n  }\n}\nfunction vergePoint(d,l){",
+    'offset-aware wet-road normals');
+  const roadOld =
+    "  strip(road,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],start,end,2,(d,l)=>roadPoint(d,l,-.00117*l*l))\n" +
+    "  // Paint lamp tint into the vertices across each tunnel threshold. The\n" +
+    "  // road ahead already has its own exposure when viewed through a portal.\n" +
+    "  for(let d=start;d<=end;d+=2){\n" +
+    "    const t=ranges(d,tunnels,3)\n" +
+    "    const span=ranges(d,bridges)\n" +
+    "    const seam=span&&nearestJoint(span,d)===d\n" +
+    "    const rgb=t?tunnelLampColors[tunnels.indexOf(t)]:black\n" +
+    "    const weight=t?smooth(-3,4,Math.min(d-t[0],t[1]-d)):0\n" +
+    "    for(let i=0;i<7;i++)road.tone.push(seam?-1:rgb[0]*weight,rgb[1]*weight,rgb[2]*weight)\n" +
+    "  }";
+  const roadNew =
+    "  if(worldStyle==='highway'){\n" +
+    "    for(const center of [-HIGHWAY_CENTER,HIGHWAY_CENTER]){\n" +
+    "      const carriageway=new Batch()\n" +
+    "      strip(carriageway,[-4.585,-3.96,-2.36,0,2.36,3.96,4.585],start,end,2,(d,l)=>roadPoint(d,center+l,-.00117*l*l))\n" +
+    "      for(let d=start;d<=end;d+=2)for(let i=0;i<7;i++)carriageway.tone.push(0,0,0)\n" +
+    "      const packet=carriageway.packet()\n" +
+    "      if(packet){highwayNormals(packet,center);data.push({name:center<0?'road':'roadSecond',packet})}\n" +
+    "    }\n" +
+    "  }else{\n" + roadOld + "\n  }";
+  must(roadOld,roadNew,'emit two full-width asphalt carriageways');
+  const hillOld =
+    "  for(const s of [-1,1]){\n" +
+    "    const offsets=cuts.slice()\n" +
+    "    if(s<0)offsets.reverse()\n" +
+    "    strip(hill,offsets.map(v=>s*v),start,end,2,(d,l)=>{\n" +
+    "      hill.tone.push(drift(d,l)*3.2258,0,0)\n" +
+    "      return vergePoint(d,l)\n" +
+    "    })\n" +
+    "  }";
+  const hillNew =
+    "  if(worldStyle==='highway'){\n" +
+    "    const vergeCuts=[9.98,...cuts.filter(v=>v>9.98)]\n" +
+    "    for(const s of [-1,1]){\n" +
+    "      const offsets=vergeCuts.slice()\n" +
+    "      if(s<0)offsets.reverse()\n" +
+    "      strip(hill,offsets.map(v=>s*v),start,end,2,(d,l)=>{\n" +
+    "        hill.tone.push(0,0,0)\n" +
+    "        return vergePoint(d,l)\n" +
+    "      })\n" +
+    "    }\n" +
+    "    strip(hill,[-.62,-.42,-.21,0,.21,.42,.62],start,end,2,(d,l)=>{\n" +
+    "      hill.tone.push(0,0,0)\n" +
+    "      return groundPoint(d,l,.02)\n" +
+    "    })\n" +
+    "  }else{\n" + hillOld + "\n  }";
+  must(hillOld,hillNew,'build outer verges and the central median');
+  must("  for(let i=start;i<end;i+=2)fixtures(b,sig,i)",
+    "  if(worldStyle==='highway'){\n    for(let d=start;d<end;d+=2)for(const center of [-HIGHWAY_CENTER,HIGHWAY_CENTER])for(const side of [-1,1])guardrail(b,d,side,center)\n  }else{\n    for(let i=start;i<end;i+=2)fixtures(b,sig,i)\n  }",
+    'create four continuous highway safety rails');
+  must("  if(start<5296&&end>3688){",
+    "  if(worldStyle!=='highway'&&start<5296&&end>3688){",
+    'skip original creek geometry on the new route');
+  must("    if(name==='road')crownNormals(packet)\n    if(name==='hill')joinBanks(packet,start,end)",
+    "    if(name==='road'&&packet&&worldStyle!=='highway')crownNormals(packet)\n    if(name==='hill'&&packet&&worldStyle!=='highway')joinBanks(packet,start,end)",
+    'avoid applying the original centreline normals to split carriageways');
+  must("    const forkRoad=name==='forkLeft'||name==='forkRight'\n    const mesh=new T.Mesh(geometry,forkRoad?materials.road:materials[name])",
+    "    const forkRoad=name==='forkLeft'||name==='forkRight'\n    const roadSurface=forkRoad||name==='roadSecond'\n    const mesh=new T.Mesh(geometry,roadSurface?materials.road:materials[name])",
+    'use the asphalt material for the second carriageway');
+  must("    mesh.layers.set(name==='road'?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'?-3:name==='hill'?8:0",
+    "    mesh.layers.set(name==='road'||name==='roadSecond'?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'||name==='roadSecond'?-3:name==='hill'?8:0",
+    'keep both carriageways on the road render layer');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/road-bands.js');
+  let updated=content;
+  if(!updated.includes("const surfaces=['road','hill','hard','sign']"))throw new Error('Four-lane reflection-band target was not found.');
+  updated=updated.replace("const surfaces=['road','hill','hard','sign']","const surfaces=['road','roadSecond','hill','hard','sign']");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/scatter.js');
+  let updated=content;
+  const must=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Four-lane roadside-scatter patch failed: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  must("p=groundPoint(d,cuts[i]*s)",
+    "p=groundPoint(d,s*(cuts[i]+(worldStyle==='highway'?6.15:0)))",
+    'move roadside sampling beyond the outer shoulders');
+  must("const s=l>0?1:-1,a=Math.abs(l),d0=Math.floor(d*.5)*2",
+    "const s=l>0?1:-1,a=Math.abs(l)+(worldStyle==='highway'?6.15:0),d0=Math.floor(d*.5)*2",
+    'sample grass on the highway verges');
+  must("if(worldStyle==='desert'||worldStyle==='ocean')return",
+    "if(worldStyle==='desert'||worldStyle==='ocean')return\n    if(worldStyle==='highway')l+=Math.sign(l)*6.15",
+    'move trees outside the carriageways');
+  must("let l=s*(offset+footprint)+(s>0&&id<9?creekExtent(d,0)*.12:0)",
+    "let l=s*(offset+footprint+(worldStyle==='highway'?6.15:0))+(s>0&&id<9?creekExtent(d,0)*.12:0)",
+    'move rock outcrops to the distant verges');
+  must("for(let j=0;j<49;j++){",
+    "if(worldStyle!=='highway')for(let j=0;j<49;j++){",
+    'remove old two-way road studs from the four-lane route');
+  must("if(start<5296&&end>3688){",
+    "if(worldStyle!=='highway'&&start<5296&&end>3688){",
+    'remove creek stones from the expressway');
+  must("  underplant(index,ground,put)\n  beds(index,ground,put)\n  footholds(index,ground,(id,frame,bri,tint)=>{",
+    "  if(worldStyle!=='highway'){\n  underplant(index,ground,put)\n  beds(index,ground,put)\n  footholds(index,ground,(id,frame,bri,tint)=>{",
+    'avoid alpine structural ground pieces on the motorway');
+  must("  },treeSites)\n  }\n  return records.slice(0,n)",
+    "  },treeSites)\n  }\n  return records.slice(0,n)",
+    'close highway structural-scatter guard');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/drive.js');
+  let updated=content;
+  updated=updated.replace(
+    "import {clamp,stageAt,STAGE,LENGTH} from './route.js'\nimport {trackHeading} from './branch-network.js'",
+    "import {clamp,stageAt,STAGE,LENGTH,worldStyle} from './route.js'\nimport {trackHeading,HIGHWAY_CENTER} from './branch-network.js'");
+  const resetNeedle="  reset(distance=0,mode=this.mode){\n    if(mode!=='pair')this.pair=null\n    const d=mode==='race'?0:clamp(distance,0,LENGTH)";
+  if(!updated.includes(resetNeedle))throw new Error('Four-lane player spawn reset target was not found.');
+  updated=updated.replace(resetNeedle,resetNeedle+"\n    const l=worldStyle==='highway'?HIGHWAY_CENTER+1.886:1.38");
+  if(!updated.includes("mode,d,l:1.38,time:0"))throw new Error('Four-lane player spawn property target was not found.');
+  updated=updated.replace("mode,d,l:1.38,time:0","mode,d,l,time:0");
+  if(!updated.includes("const l=this.pair?.host?-1.786:1.786"))throw new Error('Four-lane recovery lane target was not found.');
+  updated=updated.replace("const l=this.pair?.host?-1.786:1.786",
+    "const l=worldStyle==='highway'?HIGHWAY_CENTER+(this.pair?.host?-1.786:1.786):this.pair?.host?-1.786:1.786");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const must=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Four-lane traffic patch failed: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  must("import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'\nimport {smartTrafficPass} from './smart-traffic.js'",
+    "import {LENGTH,curve,heading,random,clamp,ranges,towns,worldStyle} from './route.js'\nimport {smartTrafficPass} from './smart-traffic.js'\nimport {HIGHWAY_CENTER,trackLocal} from './branch-network.js'",
+    'traffic carriageway imports');
+  must("const MIN_LANE=1.866",
+    "const MIN_LANE=worldStyle==='highway'?HIGHWAY_CENTER+1.866:1.866",
+    'Cruise control default highway lane');
+  must("id,variant,d,sign:dir,l:dir*(1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),",
+    "id,variant,d,sign:dir,l:dir*((worldStyle==='highway'?HIGHWAY_CENTER:0)+1.93+rng()*.164),speed,tint:localTint(id,variant,Math.floor(rng()*8)),",
+    'spawn traffic on the correct directional carriageway');
+  must("throttle:.16,targetSpeed:speed,targetLane:2.021*dir",
+    "throttle:.16,targetSpeed:speed,targetLane:dir*((worldStyle==='highway'?HIGHWAY_CENTER:0)+2.021)",
+    'set traffic target lane inside its carriageway');
+  must("    t.targetLane=lane*direction",
+    "    t.targetLane=(worldStyle==='highway'?direction*HIGHWAY_CENTER:0)+lane*direction",
+    'keep AI lane changes inside the same carriageway');
+  must("  for(const t of s.traffic){\n    if(!t.active||t.sign>0||t===blocked)continue\n    const gap=t.d-s.d\n    if(gap>-15&&gap<free)return null\n  }",
+    "  if(worldStyle!=='highway')for(const t of s.traffic){\n    if(!t.active||t.sign>0||t===blocked)continue\n    const gap=t.d-s.d\n    if(gap>-15&&gap<free)return null\n  }",
+    'evaluate passes within the protected same-direction carriageway');
+  must("  if(blocked&&(!s.passing||s.l>-.74)){",
+    "  if(blocked&&(!s.passing||trackLocal(s.d,s.l)>-.74)){",
+    'release cruise braking after entering the inner passing lane');
+  must("  s.cruiseLane=damp(s.cruiseLane,s.passing?-1.881:1.886,2.27,dt)",
+    "  s.cruiseLane=damp(s.cruiseLane,s.passing?(worldStyle==='highway'?HIGHWAY_CENTER-1.881:-1.881):(worldStyle==='highway'?HIGHWAY_CENTER+1.886:1.886),2.27,dt)",
+    'move Cruise into the inner lane without crossing the median');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/smart-traffic.js');
+  let updated=content;
+  if(!updated.includes("import {curve,ranges,towns} from './route.js';"))throw new Error('Four-lane smart-traffic route import target was not found.');
+  updated=updated.replace("import {curve,ranges,towns} from './route.js';",
+    "import {curve,ranges,towns,worldStyle} from './route.js';\nimport {trackLocal} from './branch-network.js';");
+  if(!updated.includes("abs(other.l-PASS_LANE)<2.45"))throw new Error('Four-lane smart-passing lane guard target was not found.');
+  updated=updated.replace("abs(other.l-PASS_LANE)<2.45","abs(trackLocal(t.d,other.l)-PASS_LANE)<2.45");
+  if(!updated.includes("if(other.sign<0&&relative>0){"))throw new Error('Four-lane smart-passing oncoming guard target was not found.');
+  updated=updated.replace("if(other.sign<0&&relative>0){",
+    "if(worldStyle!=='highway'&&other.sign<0&&relative>0){");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/race.js');
+  let updated=content;
+  const must=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Four-lane race patch failed: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  must("import {LENGTH,clamp,curve,smooth} from './route.js'",
+    "import {LENGTH,clamp,curve,smooth,worldStyle} from './route.js'\nimport {HIGHWAY_CENTER} from './branch-network.js'",
+    'race carriageway import');
+  must("const {abs,cos,sin,max,min,sign,sqrt}=Math",
+    "const CARRIAGEWAY=worldStyle==='highway'?HIGHWAY_CENTER:0\nconst {abs,cos,sin,max,min,sign,sqrt}=Math",
+    'race-local lane origin');
+  must("this.l=this.targetLane=this.lane=this.side*1.67",
+    "this.l=this.targetLane=this.lane=CARRIAGEWAY+this.side*1.67",
+    'place race grid inside the same carriageway');
+  must("s.l=1.67",
+    "s.l=CARRIAGEWAY+1.67",
+    'place player on the expressway starting grid');
+  const pairs=[
+    ["b.l*side<.4","(b.l-CARRIAGEWAY)*side<.4"],
+    ["b.l*side<-.68","(b.l-CARRIAGEWAY)*side<-.68"],
+    ["abs(b.l)<.68","abs(b.l-CARRIAGEWAY)<.68"],
+    ["abs(leader.l)>.56?-sign(leader.l):side","abs(leader.l-CARRIAGEWAY)>.56?-sign(leader.l-CARRIAGEWAY):side"],
+    ["abs(t.l)>.83)side=sign(t.l)","abs(t.l-CARRIAGEWAY)>.83)side=sign(t.l-CARRIAGEWAY)"],
+    ["low=max(low,b.l+margin+.3)","low=max(low,b.l-CARRIAGEWAY+margin+.3)"],
+    ["high=min(high,b.l-margin-.3)","high=min(high,b.l-CARRIAGEWAY-margin-.3)"],
+    ["abs(b.l)<.79","abs(b.l-CARRIAGEWAY)<.79"],
+    ["low=max(low,b.l+margin+.34)","low=max(low,b.l-CARRIAGEWAY+margin+.34)"],
+    ["high=min(high,b.l-margin-.34)","high=min(high,b.l-CARRIAGEWAY-margin-.34)"],
+    ["abs(lane-b.l)<margin","abs(lane-(b.l-CARRIAGEWAY))<margin"],
+    ["t.targetLane=lane","t.targetLane=CARRIAGEWAY+lane"],
+    ["1-body.l*curve(from)","1-(body.l-CARRIAGEWAY)*curve(from)"]
+  ];
+  for(const [a,b] of pairs)must(a,b,'localise race lane calculations: '+a);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/duo.js');
+  let updated=content;
+  updated=updated.replace("import {sections,stageAt,STAGE,LENGTH,clamp} from './route.js'",
+    "import {sections,stageAt,STAGE,LENGTH,clamp,worldStyle} from './route.js'\nimport {HIGHWAY_CENTER} from './branch-network.js'");
+  const enterNeedle="    s.l=l.host?-1.68:1.68\n    if(prev&&prev.d<LENGTH-8)s.l=clamp(prev.l,-2.85,2.85)";
+  if(!updated.includes(enterNeedle))throw new Error('Four-lane private-drive entry target was not found.');
+  updated=updated.replace(enterNeedle,
+    "    const center=worldStyle==='highway'?HIGHWAY_CENTER:0\n    s.l=center+(l.host?-1.68:1.68)\n    if(prev&&prev.d<LENGTH-8)s.l=clamp(prev.l,center-2.85,center+2.85)");
+  if(!updated.includes("s.l=t.l>=0?-1.73:1.73"))throw new Error('Four-lane private-drive regroup target was not found.');
+  updated=updated.replace("s.l=t.l>=0?-1.73:1.73",
+    "s.l=(worldStyle==='highway'?HIGHWAY_CENTER:0)+(l.host?1.73:-1.73)");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/road-pair.js');
+  let updated=content;
+  updated=updated.replace("import {clamp,curve,LENGTH} from './route.js'",
+    "import {clamp,curve,LENGTH,worldStyle} from './route.js'\nimport {HIGHWAY_CENTER} from './branch-network.js'");
+  if(!updated.includes("p.l=clamp(p.l+dy*dt,-4.7,4.7)"))throw new Error('Four-lane paired-drive lateral clamp target was not found.');
+  updated=updated.replace("p.l=clamp(p.l+dy*dt,-4.7,4.7)",
+    "const center=worldStyle==='highway'?HIGHWAY_CENTER:0\n  p.l=clamp(p.l+dy*dt,center-4.7,center+4.7)");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/renderer.js');
+  let updated=content;
+  const trafficNeedle="      const a=heading(t.d)+(t.sign<0?Math.PI:0)+t.yaw\n      roadPoint(t.d,t.l,-.00117*t.l*t.l+.009,car.position)\n      car.rotation.set(Math.atan(grade(t.d))*t.sign,-a,Math.atan(bank(t.d))*t.sign,'YXZ')";
+  const trafficReplacement="      const local=trackLocal(t.d,t.l)\n      const a=trackHeading(t.d,t.l)+(t.sign<0?Math.PI:0)+t.yaw\n      roadPoint(t.d,t.l,-.00117*local*local+.009,car.position)\n      car.rotation.set(Math.atan(trackGrade(t.d,t.l))*t.sign,-a,Math.atan(bank(t.d)-.00234*local)*t.sign,'YXZ')";
+  if(!updated.includes(trafficNeedle))throw new Error('Four-lane traffic render alignment target was not found.');
+  updated=updated.replace(trafficNeedle,trafficReplacement);
+  const hidden="if(worldStyle==='desert'||worldStyle==='ocean'){";
+  const hiddenCount=updated.split(hidden).length-1;
+  if(hiddenCount<2)throw new Error('Four-lane custom-world visibility guards were not found.');
+  updated=updated.split(hidden).join("if(worldStyle==='desert'||worldStyle==='ocean'||worldStyle==='highway'){");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/navigation.js');
+  let updated=content;
+  updated=updated.replace("import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK} from './route.js'",
+    "import {clamp,roadPoint,heading,LENGTH,STAGE,CHUNK,worldStyle} from './route.js'\nimport {HIGHWAY_CENTER} from './branch-network.js'");
+  const routeOld="function routeRibbon(lo,hi){\n  const path=new Path2D()\n  for(let t=lo;t<hi;t+=5){\n    const p=roadPoint(t)\n    path.lineTo(p.x,p.z)\n  }\n  const end=roadPoint(hi)\n  path.lineTo(end.x,end.z)\n  return path\n}";
+  const routeNew="function routeRibbon(lo,hi,lateral=0){\n  const path=new Path2D()\n  for(let t=lo;t<hi;t+=5){\n    const p=roadPoint(t,lateral)\n    path.lineTo(p.x,p.z)\n  }\n  const end=roadPoint(hi,lateral)\n  path.lineTo(end.x,end.z)\n  return path\n}";
+  if(!updated.includes(routeOld))throw new Error('Four-lane minimap route ribbon target was not found.');
+  updated=updated.replace(routeOld,routeNew);
+  if(!updated.includes("  let index,track"))throw new Error('Four-lane minimap cache target was not found.');
+  updated=updated.replace("  let index,track","  let index,track,upperTrack,lowerTrack,cacheStyle");
+  const cacheOld="    if(tile!==index){\n      index=tile\n      track=routeRibbon(tile*CHUNK-478,Math.min(LENGTH,(tile+1)*CHUNK+772))\n    }";
+  const cacheNew="    if(tile!==index||cacheStyle!==worldStyle){\n      index=tile;cacheStyle=worldStyle\n      const lo=tile*CHUNK-478,hi=Math.min(LENGTH,(tile+1)*CHUNK+772)\n      track=routeRibbon(lo,hi)\n      upperTrack=worldStyle==='highway'?routeRibbon(lo,hi,HIGHWAY_CENTER):null\n      lowerTrack=worldStyle==='highway'?routeRibbon(lo,hi,-HIGHWAY_CENTER):null\n    }";
+  if(!updated.includes(cacheOld))throw new Error('Four-lane minimap cache refresh target was not found.');
+  updated=updated.replace(cacheOld,cacheNew);
+  const drawOld="    c.strokeStyle='#11191ed6';c.lineWidth=7.6/scale;c.stroke(track)\n    c.strokeStyle='#e7e8e2b6';c.lineWidth=4.88/scale;c.stroke(track)";
+  const drawNew="    if(worldStyle==='highway'){\n      for(const path of [upperTrack,lowerTrack]){\n        c.strokeStyle='#11191ed6';c.lineWidth=7.6/scale;c.stroke(path)\n        c.strokeStyle='#e7e8e2b6';c.lineWidth=4.88/scale;c.stroke(path)\n      }\n    }else{\n      c.strokeStyle='#11191ed6';c.lineWidth=7.6/scale;c.stroke(track)\n      c.strokeStyle='#e7e8e2b6';c.lineWidth=4.88/scale;c.stroke(track)\n    }";
+  if(!updated.includes(drawOld))throw new Error('Four-lane minimap dual-ribbon draw target was not found.');
+  updated=updated.replace(drawOld,drawNew);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/bridges.js');
+  let updated=content;
+  if(!updated.includes("if(worldStyle==='desert'||worldStyle==='ocean')return"))throw new Error('Four-lane bridge suppression target was not found.');
+  updated=updated.replace("if(worldStyle==='desert'||worldStyle==='ocean')return",
+    "if(worldStyle==='desert'||worldStyle==='ocean'||worldStyle==='highway')return");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/tunnels.js');
+  let updated=content;
+  if(!updated.includes("if(worldStyle==='desert'||worldStyle==='ocean')return"))throw new Error('Four-lane tunnel suppression target was not found.');
+  updated=updated.replace("if(worldStyle==='desert'||worldStyle==='ocean')return",
+    "if(worldStyle==='desert'||worldStyle==='ocean'||worldStyle==='highway')return");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/smart-traffic.js');
+  const route=read('src/route.js').content;
+  const roads=read('src/road.js').content;
+  const bands=read('src/road-bands.js').content;
+  const traffic=read('src/traffic.js').content;
+  const navigation=read('src/navigation.js').content;
+  const label=read('src/mobile-enhancements.js').content;
+  if(!route.includes("id:'highway'")||!route.includes("style:'highway'"))throw new Error('Four-Lane Expressway route profile contract failed.');
+  if(!roads.includes("name:center<0?'road':'roadSecond'")||!roads.includes("HIGHWAY_CENTER"))throw new Error('Four-Lane Expressway geometry contract failed.');
+  if(!bands.includes("'roadSecond'"))throw new Error('Four-Lane Expressway reflection band contract failed.');
+  if(!traffic.includes("HIGHWAY_CENTER+1.886")||!traffic.includes("trackLocal(s.d,s.l)"))throw new Error('Four-Lane Expressway traffic lane contract failed.');
+  if(!navigation.includes("upperTrack")||!navigation.includes("lowerTrack"))throw new Error('Four-Lane Expressway minimap contract failed.');
+  if(!label.includes("STRADA · v1.30.0"))throw new Error('Previous version label was not found for the v1.31.0 update.');
+  let tag=label.replace("STRADA · v1.30.0","STRADA · v1.31.0");
+  write(read('src/mobile-enhancements.js').file,tag);
+  if(!content.includes("trackLocal(t.d,other.l)"))throw new Error('Four-lane smart-traffic lane safety contract failed.');
+}
+console.log('Applied STRADA v1.31.0 Four-Lane Expressway: dual two-lane carriageways, central median, outer safety rails, per-carriageway physics and traffic, multiplayer world routing, dual minimap tracks, and separate route selection.');
