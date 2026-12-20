@@ -2704,3 +2704,182 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
     throw new Error('Public remote-car rendering validation failed.');
 }
 console.log('Applied STRADA v1.28.0 Public World: auto-matchmaking, sharded 20-player rooms, nearby 3D ghost cars, online route map, and 4 km sector race queue.');
+
+
+/* STRADA v1.29.0 — ADAPTIVE CRUISE
+   Keep the upstream route-aware cruise and safe-pass planner. Add persisted
+   speed/following/response preferences, smoother target recovery and a live
+   HUD indication. Settings remain read-only during events and linked drives. */
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not configure adaptive cruise in main.js: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace(
+    'rival:0,raceField:2,sfx:.8,music:.38,fps:false,best:0,paints:',
+    'rival:0,raceField:2,cruiseSpeed:0,cruiseGap:1,cruiseResponse:1,sfx:.8,music:.38,fps:false,best:0,paints:',
+    'backward-compatible cruise defaults'
+  );
+  replace(
+    'rival:2,raceField:2,trafficDensity:2,track:tracks.length-1}',
+    'rival:2,raceField:2,trafficDensity:2,cruiseSpeed:7,cruiseGap:2,cruiseResponse:2,track:tracks.length-1}',
+    'saved cruise preference bounds'
+  );
+  replace(
+    "    s.assist=p.assist?'sport':'tour'\n",
+    [
+      "    s.assist=p.assist?'sport':'tour'",
+      "    s.cruiseSpeedLimit=([0,60,70,80,90,100,110,120][p.cruiseSpeed]||0)/3.6",
+      "    s.cruiseGapSeconds=[.55,.8,1.05][p.cruiseGap]??.8",
+      "    s.cruiseResponse=[.88,1,1.14][p.cruiseResponse]??1",
+      ""
+    ].join(String.fromCharCode(10)),
+    'apply saved settings to the live drive'
+  );
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/settings.js');
+  let updated=content;
+  const row="    ['trafficDensity','Traffic density','Choose how often passing and oncoming traffic appears in free drive.']";
+  const cruiseRows=[
+    "    ['cruiseSpeed','Cruise speed limit','Set a maximum cruising speed, or choose Auto to follow the route-aware speed plan.'],",
+    "    ['cruiseGap','Following distance','Choose the time gap maintained behind slower traffic.'],",
+    "    ['cruiseResponse','Acceleration response','Comfort changes speed gently; Dynamic responds more quickly.']"
+  ].join(String.fromCharCode(10));
+  if(!updated.includes(row))throw new Error('Could not place Cruise settings after the existing traffic-density option.');
+  if(!updated.includes("['cruiseSpeed','Cruise speed limit'"))
+    updated=updated.replace(row,row+','+String.fromCharCode(10)+cruiseRows);
+  if(!updated.includes("['cruiseSpeed','Cruise speed limit'")||
+     !updated.includes("['cruiseGap','Following distance'")||
+     !updated.includes("['cruiseResponse','Acceleration response'"))
+    throw new Error('Adaptive Cruise settings are incomplete.');
+  const privateNeedle="if(s.pair&&['traffic','trafficDensity','rival','cinematic'].includes(key))return 'Private Drive'";
+  if(updated.includes(privateNeedle))
+    updated=updated.replace(privateNeedle,"if(s.pair&&['traffic','trafficDensity','rival','cinematic','cruiseSpeed','cruiseGap','cruiseResponse'].includes(key))return 'Private Drive'");
+  const eventNeedle="if(event&&['traffic','trafficDensity','cinematic'].includes(key)||s.competing&&key==='rival')return s.racing?'Off in trial':'Off in race'";
+  if(updated.includes(eventNeedle))
+    updated=updated.replace(eventNeedle,"if(event&&['traffic','trafficDensity','cinematic','cruiseSpeed','cruiseGap','cruiseResponse'].includes(key)||s.competing&&key==='rival')return s.racing?'Off in trial':'Off in race'");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const labelsNeedle="trafficDensity:['Light','Normal','Heavy']";
+  if(!updated.includes(labelsNeedle))throw new Error('Could not find the existing traffic-density labels in menu.js.');
+  if(!updated.includes("cruiseSpeed:['Auto','60 km/h'"))
+    updated=updated.replace(labelsNeedle,labelsNeedle+",cruiseSpeed:['Auto','60 km/h','70 km/h','80 km/h','90 km/h','100 km/h','110 km/h','120 km/h'],cruiseGap:['Close · 0.6 s','Normal · 0.8 s','Far · 1.1 s'],cruiseResponse:['Comfort','Balanced','Dynamic']");
+  const settingsNeedle="body=preferenceRows(this.app,labels,this.group)";
+  const settingsReplacement="body=preferenceRows(this.app,{...labels,cruiseSpeed:p.imperial?['Auto','37 mph','43 mph','50 mph','56 mph','62 mph','68 mph','75 mph']:labels.cruiseSpeed},this.group)";
+  if(updated.includes(settingsNeedle))updated=updated.replace(settingsNeedle,settingsReplacement);
+  if(!updated.includes("cruiseSpeed:['Auto','60 km/h'")||
+     !updated.includes("body=preferenceRows(this.app,{...labels,cruiseSpeed:p.imperial?"))
+    throw new Error('Cruise option labels or unit-aware Settings rendering were not installed.');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not improve Cruise traffic planning: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace(
+    "  target=speedForRoute(s.d,1,7,143,limit,target)\n  let blocked=null",
+    "  target=speedForRoute(s.d,1,7,143,limit,target)\n  if((s.cruiseSpeedLimit||0)>0)target=min(target,s.cruiseSpeedLimit)\n  const followingGap=clamp(7.6+max(0,s.vel)*(s.cruiseGapSeconds??.8),10,58)\n  let blocked=null",
+    'apply driver-selected speed cap and time-based following distance'
+  );
+  replace(
+    "  }else if(blocked&&blocked.d-s.d<39&&(blocked.wrecked||s.vel>14&&s.d<LENGTH-410)){",
+    "  }else if(blocked&&blocked.d-s.d<max(39,followingGap+21)&&(blocked.wrecked||s.vel>14&&s.d<LENGTH-410)){",
+    'begin pass planning early enough for the selected following gap'
+  );
+  replace(
+    "    const margin=s.passing?(blocked.wrecked?7.2:11.2):17.2\n    target=min(target,max(0,blocked.speed+(gap-margin)*.536))\n    target=min(target,sqrt(max(0,(gap-8)*12+blocked.speed**2)))",
+    "    const margin=s.passing?(blocked.wrecked?7.2:11.2):followingGap\n    target=min(target,max(0,blocked.speed+(gap-margin)*.536))\n    target=min(target,sqrt(max(0,(gap-margin)*11.5+blocked.speed**2)))",
+    'use the selected gap in following and braking calculations'
+  );
+  replace(
+    "  s.cruiseTarget=target\n}\nexport function cruiseControls(s,dt){",
+    "  const previous=Number.isFinite(s.cruiseTarget)?s.cruiseTarget:target\n  s.cruiseTarget=target<previous?target:damp(previous,target,4.2,.112)\n}\nexport function cruiseControls(s,dt){",
+    'smooth acceleration target recovery while retaining immediate braking reductions'
+  );
+  replace(
+    "  const deficit=s.cruiseTarget-s.vel\n  const correction=clamp((s.cruiseLane-s.l)*.466-s.lat*.108,-.963,.963)",
+    "  const deficit=s.cruiseTarget-s.vel\n  const response=clamp(s.cruiseResponse??1,.88,1.14)\n  const correction=clamp((s.cruiseLane-s.l)*.466-s.lat*.108,-.963,.963)",
+    'apply the selected response style'
+  );
+  replace(
+    "  return {turn:correction,throttle:clamp(.24+deficit*.361,0,1),brake:clamp(-deficit*.178,0,.436),hand:0}",
+    "  return {turn:correction,throttle:clamp(.24+deficit*.361*response,0,1),brake:clamp(-deficit*.178*response,0,.436),hand:0}",
+    'response-scaled acceleration and braking'
+  );
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/drive.js');
+  let updated=content;
+  const needle="    if(this.autopilot)this.valid=false\n";
+  const replacement="    if(this.autopilot){this.valid=false;this.cruiseTarget=max(0,this.vel)}\n";
+  if(!updated.includes(needle))throw new Error('Could not initialise Cruise target when engaging autopilot.');
+  updated=updated.replace(needle,replacement);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/hud.js');
+  let updated=content;
+  const needle="      text($('driveMode'),s.autopilot?'Cruise':s.assist)";
+  const replacement=[
+    "      const cruiseSpeed=Math.round(Math.max(0,s.cruiseTarget||0)*3.6*(this.imperial?.621371:1))",
+    "      const cruiseLabel=s.cruiseTarget<.38?'HOLD':String(cruiseSpeed)",
+    "      text($('driveMode'),s.autopilot?(s.passing?'PASS ':'CRUISE ')+cruiseLabel:s.assist)",
+    "      $('driveMode').classList.toggle('cruiseActive',!!s.autopilot)"
+  ].join(String.fromCharCode(10));
+  if(!updated.includes(needle))throw new Error('Could not add the live Cruise readout to the HUD.');
+  updated=updated.replace(needle,replacement);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/style.css');
+  const css=[
+    '',
+    '/* STRADA v1.29.0: visible adaptive-cruise state in the instrument cluster. */',
+    '#driveMode.cruiseActive{color:#ffd06a;text-shadow:0 0 8px #ffbf3155}',
+    '#driveMode.cruiseActive:before{content:"● ";font-size:.72em}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('STRADA v1.29.0: visible adaptive-cruise state'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.28.1';";
+  const newTag="tag.textContent = 'STRADA · v1.29.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not set the STRADA v1.29.0 build label.');
+  write(file,updated);
+}
+{
+  const main=read('src/main.js').content;
+  const settings=read('src/settings.js').content;
+  const menu=read('src/menu.js').content;
+  const traffic=read('src/traffic.js').content;
+  const drive=read('src/drive.js').content;
+  const hud=read('src/hud.js').content;
+  if(!main.includes('cruiseSpeed:0,cruiseGap:1,cruiseResponse:1')||
+     !main.includes('s.cruiseSpeedLimit=')||!main.includes('s.cruiseGapSeconds=')||!main.includes('s.cruiseResponse='))
+    throw new Error('Adaptive Cruise preference persistence/apply contract failed.');
+  if(!settings.includes("['cruiseSpeed','Cruise speed limit'")||
+     !settings.includes("['cruiseGap','Following distance'")||
+     !settings.includes("['cruiseResponse','Acceleration response'"))
+    throw new Error('Adaptive Cruise Driving-settings contract failed.');
+  if(!menu.includes("cruiseSpeed:['Auto','60 km/h'")||!menu.includes("cruiseGap:['Close · 0.6 s'"))
+    throw new Error('Adaptive Cruise setting labels are missing.');
+  if(!traffic.includes('s.cruiseSpeedLimit>0')||!traffic.includes('followingGap')||
+     !traffic.includes('s.cruiseResponse??1')||!traffic.includes('target<previous?target:damp'))
+    throw new Error('Adaptive Cruise controller contract failed.');
+  if(!drive.includes('this.cruiseTarget=max(0,this.vel)')||!hud.includes('cruiseActive'))
+    throw new Error('Adaptive Cruise engagement/HUD contract failed.');
+}
+console.log('Applied STRADA v1.29.0 Adaptive Cruise: selectable speed cap, time-based following gap, Comfort/Balanced/Dynamic response, earlier safe-pass planning, smoother speed recovery, live Cruise target HUD, and saved per-device settings. Roads, cars and multiplayer are unchanged.');
