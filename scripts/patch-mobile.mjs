@@ -3152,8 +3152,8 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   must("    const forkRoad=name==='forkLeft'||name==='forkRight'\n    const mesh=new T.Mesh(geometry,forkRoad?materials.road:materials[name])",
     "    const forkRoad=name==='forkLeft'||name==='forkRight'\n    const roadSurface=forkRoad||name==='roadSecond'\n    const mesh=new T.Mesh(geometry,roadSurface?materials.road:materials[name])",
     'use the asphalt material for the second carriageway');
-  must("    mesh.layers.set(name==='road'?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'?-3:name==='hill'?8:0",
-    "    mesh.layers.set(name==='road'||name==='roadSecond'?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'||name==='roadSecond'?-3:name==='hill'?8:0",
+  must("    mesh.layers.set(name==='road'||forkRoad?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'||forkRoad?-3:name==='hill'?8:0",
+    "    mesh.layers.set(name==='road'||name==='roadSecond'||forkRoad?1:name==='stream'?4:0)\n    mesh.renderOrder=name==='road'||name==='roadSecond'||forkRoad?-3:name==='hill'?8:0",
     'keep both carriageways on the road render layer');
   write(file,updated);
 }
@@ -3189,12 +3189,9 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   must("if(start<5296&&end>3688){",
     "if(worldStyle!=='highway'&&start<5296&&end>3688){",
     'remove creek stones from the expressway');
-  must("  underplant(index,ground,put)\n  beds(index,ground,put)\n  footholds(index,ground,(id,frame,bri,tint)=>{",
-    "  if(worldStyle!=='highway'){\n  underplant(index,ground,put)\n  beds(index,ground,put)\n  footholds(index,ground,(id,frame,bri,tint)=>{",
+  must("  if(worldStyle!=='desert'&&worldStyle!=='ocean'){\n  underplant(index,ground,put)",
+    "  if(worldStyle!=='desert'&&worldStyle!=='ocean'&&worldStyle!=='highway'){\n  underplant(index,ground,put)",
     'avoid alpine structural ground pieces on the motorway');
-  must("  },treeSites)\n  }\n  return records.slice(0,n)",
-    "  },treeSites)\n  }\n  return records.slice(0,n)",
-    'close highway structural-scatter guard');
   write(file,updated);
 }
 {
