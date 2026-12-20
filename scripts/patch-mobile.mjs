@@ -2937,3 +2937,34 @@ console.log('Applied STRADA v1.29.0 Adaptive Cruise: selectable speed cap, time-
   if(!menu.includes("const index=Number(tab.dataset.action.slice(4))"))throw new Error('Touch tab index assertion failed.');
 }
 console.log('Applied STRADA v1.29.1: direct iOS/iPadOS pointerup Settings navigation, with click fallback and duplicate-switch protection.');
+
+/* STRADA v1.29.2 — REPAIR DRIVING SETTINGS ROW SEPARATOR */
+/* The missing separator caused the final Cruise row to be parsed as an
+   indexed expression with the following Rival row, yielding undefined.
+   This made preferenceRows destructuring fail only for Driving. */
+{
+  const {file,content}=read('src/settings.js');
+  const broken="['cruiseResponse','Acceleration response','Comfort changes speed gently; Dynamic responds more quickly.']\n    ['rival','Time trial rival'";
+  const repaired="['cruiseResponse','Acceleration response','Comfort changes speed gently; Dynamic responds more quickly.'],\n    ['rival','Time trial rival'";
+  let updated=content;
+  if(updated.includes(broken))updated=updated.replace(broken,repaired);
+  else if(!updated.includes(repaired))throw new Error('Driving settings row separator was not found in either expected state.');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.29.1';";
+  const newTag="tag.textContent = 'STRADA · v1.29.2';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the STRADA build tag to v1.29.2.');
+  write(file,updated);
+}
+{
+  const settings=read('src/settings.js').content;
+  const expected="['cruiseResponse','Acceleration response','Comfort changes speed gently; Dynamic responds more quickly.'],\n    ['rival','Time trial rival'";
+  if(!settings.includes(expected))throw new Error('Driving settings separator assertion failed.');
+  if(settings.includes("['cruiseResponse','Acceleration response','Comfort changes speed gently; Dynamic responds more quickly.']\n    ['rival'"))
+    throw new Error('Driving settings still contain an unseparated Cruise Response and Rival row.');
+}
+console.log('Applied STRADA v1.29.2: repaired the Driving settings array separator and added a build-time regression assertion.');
