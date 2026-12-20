@@ -2883,3 +2883,57 @@ console.log('Applied STRADA v1.28.0 Public World: auto-matchmaking, sharded 20-p
     throw new Error('Adaptive Cruise engagement/HUD contract failed.');
 }
 console.log('Applied STRADA v1.29.0 Adaptive Cruise: selectable speed cap, time-based following gap, Comfort/Balanced/Dynamic response, earlier safe-pass planning, smoother speed recovery, live Cruise target HUD, and saved per-device settings. Roads, cars and multiplayer are unchanged.');
+
+/* STRADA v1.29.1 — NATIVE TOUCH SETTINGS TABS */
+/* Keep delegated click navigation, but also switch categories on pointerup.
+   Mobile Safari/iOS can visually activate a tab without reliably delivering
+   the synthetic click. The group equality guard prevents double switching. */
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const marker="this.root.addEventListener('pointerup',e=>{\n      const tab=e.target?.closest?.('.settingTabs button[data-action^=\\\"tab-\\\"]')";
+  if(!updated.includes(marker)){
+    const anchor="    this.root.addEventListener('click',e=>{";
+    if(!updated.includes(anchor))throw new Error('Could not attach the native touch settings-tab fallback.');
+    const handler=[
+      "    this.root.addEventListener('pointerup',e=>{",
+      "      const tab=e.target?.closest?.('.settingTabs button[data-action^=\\\"tab-\\\"]')",
+      "      if(!tab||this.page!=='settings')return",
+      "      const index=Number(tab.dataset.action.slice(4))",
+      "      if(!Number.isInteger(index)||!groups[index])return",
+      "      e.preventDefault()",
+      "      e.stopPropagation()",
+      "      if(index===this.group)return",
+      "      const previous=this.group",
+      "      this.group=index",
+      "      this.index=0",
+      "      try{this.build();this.app.audio.cue('tap')}",
+      "      catch(error){",
+      "        console.error('STRADA settings category render failed:',groups[index]?.[0],error)",
+      "        this.group=previous",
+      "        this.index=0",
+      "        this.build()",
+      "      }",
+      "    },{capture:true})"
+    ].join(String.fromCharCode(10))+String.fromCharCode(10);
+    updated=updated.replace(anchor,handler+anchor);
+  }
+  if(!updated.includes("this.root.addEventListener('pointerup',e=>{"+String.fromCharCode(10)+"      const tab=e.target?.closest?.('.settingTabs button[data-action^=\\\"tab-\\\"]')"))
+    throw new Error('Native touch Settings category navigation was not installed.');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.29.0';";
+  const newTag="tag.textContent = 'STRADA · v1.29.1';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the visible STRADA build tag to v1.29.1.');
+  write(file,updated);
+}
+{
+  const menu=read('src/menu.js').content;
+  if(!menu.includes("this.root.addEventListener('pointerup',e=>{"))throw new Error('Touch tab fallback assertion failed.');
+  if(!menu.includes("const index=Number(tab.dataset.action.slice(4))"))throw new Error('Touch tab index assertion failed.');
+}
+console.log('Applied STRADA v1.29.1: direct iOS/iPadOS pointerup Settings navigation, with click fallback and duplicate-switch protection.');
