@@ -2876,7 +2876,7 @@ console.log('Applied STRADA v1.28.0 Public World: auto-matchmaking, sharded 20-p
     throw new Error('Adaptive Cruise Driving-settings contract failed.');
   if(!menu.includes("cruiseSpeed:['Auto','60 km/h'")||!menu.includes("cruiseGap:['Close · 0.6 s'"))
     throw new Error('Adaptive Cruise setting labels are missing.');
-  if(!traffic.includes('s.cruiseSpeedLimit>0')||!traffic.includes('followingGap')||
+  if(!traffic.includes('(s.cruiseSpeedLimit||0)>0')||!traffic.includes('followingGap')||
      !traffic.includes('s.cruiseResponse??1')||!traffic.includes('target<previous?target:damp'))
     throw new Error('Adaptive Cruise controller contract failed.');
   if(!drive.includes('this.cruiseTarget=max(0,this.vel)')||!hud.includes('cruiseActive'))
