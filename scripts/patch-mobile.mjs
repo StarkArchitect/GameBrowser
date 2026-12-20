@@ -2721,8 +2721,8 @@ console.log('Applied STRADA v1.28.0 Public World: auto-matchmaking, sharded 20-p
     'saved cruise defaults'
   );
   replace(
-    'rival:2,track:tracks.length-1}',
-    'rival:2,track:tracks.length-1,cruiseSpeed:7,cruiseGap:2,cruiseResponse:2}',
+    'rival:2,raceField:2,trafficDensity:2,track:tracks.length-1}',
+    'rival:2,raceField:2,trafficDensity:2,track:tracks.length-1,cruiseSpeed:7,cruiseGap:2,cruiseResponse:2}',
     'saved cruise preference bounds'
   );
   replace(
