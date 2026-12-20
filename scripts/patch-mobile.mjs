@@ -2968,3 +2968,67 @@ console.log('Applied STRADA v1.29.1: direct iOS/iPadOS pointerup Settings naviga
     throw new Error('Driving settings still contain an unseparated Cruise Response and Rival row.');
 }
 console.log('Applied STRADA v1.29.2: repaired the Driving settings array separator and added a build-time regression assertion.');
+
+
+/* STRADA v1.30.0 — SMART TRAFFIC OVERTAKING
+   Give ordinary traffic a conservative, route-aware passing decision.
+   Overtakes are limited to clear straights with a full oncoming-traffic
+   margin; cars then rejoin their normal lane with the existing smooth
+   steering physics. Player, Cruise, race and paired-drive behavior remain
+   in the upstream controller. */
+{
+  const helper=fs.readFileSync(new URL('./smart-traffic.js',import.meta.url),'utf8');
+  write(path.join(root,'src/smart-traffic.js'),helper);
+
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not install smart traffic: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace(
+    "import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'",
+    "import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'\\nimport {smartTrafficPass} from './smart-traffic.js'",
+    'traffic helper import'
+  );
+  replace(
+    "    let lane=2.033+.103*sin(t.phase+t.d*.0231)\\n    for(const lead of list){",
+    "    let lane=2.033+.103*sin(t.phase+t.d*.0231)\\n    const baseTarget=target\\n    let passLeader=null,passGap=Infinity\\n    for(const lead of list){",
+    'track a same-lane passing candidate'
+  );
+  replace(
+    "      if(lead.sign===direction&&dx<2.32){\\n        target=min(target,follow(gap,t.speed,lead.speed))",
+    "      if(lead.sign===direction&&dx<2.32){\\n        if(gap<passGap){passGap=gap;passLeader=lead}\\n        target=min(target,follow(gap,t.speed,lead.speed))",
+    'select the nearest same-direction leader'
+  );
+  replace(
+    "    if(s.passing&&s.autopilot&&direction===1&&t.d<=s.passing.d&&t.d>s.d-12){",
+    "    const passing=smartTrafficPass(s,t,passLeader,passGap,list,baseTarget,target)\\n    if(passing){lane=passing.lane;target=passing.speed}\\n    if(s.passing&&s.autopilot&&direction===1&&t.d<=s.passing.d&&t.d>s.d-12){",
+    'apply safe AI passing before player-yield rules'
+  );
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.29.2';";
+  const newTag="tag.textContent = 'STRADA · v1.30.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not update the STRADA build label to v1.30.0.');
+  write(file,updated);
+}
+{
+  const traffic=read('src/traffic.js').content;
+  const smart=read('src/smart-traffic.js').content;
+  const label=read('src/mobile-enhancements.js').content;
+  if(!traffic.includes("import {smartTrafficPass} from './smart-traffic.js'")||
+     !traffic.includes('const baseTarget=target')||
+     !traffic.includes('smartTrafficPass(s,t,passLeader,passGap,list,baseTarget,target)'))
+    throw new Error('Smart traffic integration contract failed.');
+  if(!smart.includes('relative<required')||!smart.includes('ranges(t.d,towns,190)')||
+     !smart.includes('t.aiPassLeader')||!smart.includes('PASS_LANE=-1.92'))
+    throw new Error('Smart traffic safety/state contract failed.');
+  if(!label.includes("STRADA · v1.30.0"))
+    throw new Error('Visible STRADA v1.30.0 build label is missing.');
+}
+console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, oncoming-lane clearance checks, town/curve restrictions, passing-lane occupancy checks, and automatic lane rejoining.');
