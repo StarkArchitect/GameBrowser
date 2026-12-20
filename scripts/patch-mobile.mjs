@@ -2988,22 +2988,22 @@ console.log('Applied STRADA v1.29.2: repaired the Driving settings array separat
   };
   replace(
     "import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'",
-    "import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'\\nimport {smartTrafficPass} from './smart-traffic.js'",
+    "import {LENGTH,curve,heading,random,clamp,ranges,towns} from './route.js'\nimport {smartTrafficPass} from './smart-traffic.js'",
     'traffic helper import'
   );
   replace(
-    "    let lane=2.033+.103*sin(t.phase+t.d*.0231)\\n    for(const lead of list){",
-    "    let lane=2.033+.103*sin(t.phase+t.d*.0231)\\n    const baseTarget=target\\n    let passLeader=null,passGap=Infinity\\n    for(const lead of list){",
+    "    let lane=2.033+.103*sin(t.phase+t.d*.0231)\n    for(const lead of list){",
+    "    let lane=2.033+.103*sin(t.phase+t.d*.0231)\n    const baseTarget=target\n    let passLeader=null,passGap=Infinity\n    for(const lead of list){",
     'track a same-lane passing candidate'
   );
   replace(
-    "      if(lead.sign===direction&&dx<2.32){\\n        target=min(target,follow(gap,t.speed,lead.speed))",
-    "      if(lead.sign===direction&&dx<2.32){\\n        if(gap<passGap){passGap=gap;passLeader=lead}\\n        target=min(target,follow(gap,t.speed,lead.speed))",
+    "      if(lead.sign===direction&&dx<2.32){\n        target=min(target,follow(gap,t.speed,lead.speed))",
+    "      if(lead.sign===direction&&dx<2.32){\n        if(gap<passGap){passGap=gap;passLeader=lead}\n        target=min(target,follow(gap,t.speed,lead.speed))",
     'select the nearest same-direction leader'
   );
   replace(
     "    if(s.passing&&s.autopilot&&direction===1&&t.d<=s.passing.d&&t.d>s.d-12){",
-    "    const passing=smartTrafficPass(s,t,passLeader,passGap,list,baseTarget,target)\\n    if(passing){lane=passing.lane;target=passing.speed}\\n    if(s.passing&&s.autopilot&&direction===1&&t.d<=s.passing.d&&t.d>s.d-12){",
+    "    const passing=smartTrafficPass(s,t,passLeader,passGap,list,baseTarget,target)\n    if(passing){lane=passing.lane;target=passing.speed}\n    if(s.passing&&s.autopilot&&direction===1&&t.d<=s.passing.d&&t.d>s.d-12){",
     'apply safe AI passing before player-yield rules'
   );
   write(file,updated);
