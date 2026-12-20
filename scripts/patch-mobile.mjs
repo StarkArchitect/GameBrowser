@@ -2704,3 +2704,213 @@ console.log('Applied STRADA v1.27.0: removed competing Settings tab handlers, ad
     throw new Error('Public remote-car rendering validation failed.');
 }
 console.log('Applied STRADA v1.28.0 Public World: auto-matchmaking, sharded 20-player rooms, nearby 3D ghost cars, online route map, and 4 km sector race queue.');
+
+
+// STRADA v1.29.0: configurable adaptive cruise control, without replacing
+// the existing route-aware steering and safe-overtake planner.
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not configure adaptive cruise: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace(
+    'designs:lineup.map(()=>designFor())',
+    'designs:lineup.map(()=>designFor()),cruiseSpeed:0,cruiseGap:1,cruiseResponse:1',
+    'saved cruise defaults'
+  );
+  replace(
+    'rival:2,track:tracks.length-1}',
+    'rival:2,track:tracks.length-1,cruiseSpeed:7,cruiseGap:2,cruiseResponse:2}',
+    'saved cruise preference bounds'
+  );
+  replace(
+    "      else s.toggleCruise()",
+    [
+      "      else {",
+      "        const cruiseLimits=[0,60,70,80,90,100,110,120]",
+      "        s.cruiseSpeedLimit=(cruiseLimits[p.cruiseSpeed]||0)/3.6",
+      "        s.cruiseGapSeconds=[1,1.5,2][p.cruiseGap]??1.5",
+      "        s.cruiseResponse=[.88,1,1.14][p.cruiseResponse]??1",
+      "        s.toggleCruise()",
+      "      }"
+    ].join(String.fromCharCode(10)),
+    'apply cruise configuration when engaging'
+  );
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not improve adaptive cruise planning: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace(
+    '  target=speedForRoute(s.d,1,7,143,limit,target)\n  let blocked=null',
+    '  target=speedForRoute(s.d,1,7,143,limit,target)\n  if(s.cruiseSpeedLimit>0)target=min(target,s.cruiseSpeedLimit)\n  let blocked=null',
+    'user speed cap'
+  );
+  replace(
+    [
+      '  if(blocked&&(!s.passing||s.l>-.74)){',
+      '    const gap=blocked.d-s.d',
+      '    const margin=s.passing?(blocked.wrecked?7.2:11.2):17.2',
+      '    target=min(target,max(0,blocked.speed+(gap-margin)*.536))',
+      '    target=min(target,sqrt(max(0,(gap-8)*12+blocked.speed**2)))',
+      '  }',
+      '  s.cruiseTarget=target'
+    ].join(String.fromCharCode(10)),
+    [
+      '  if(blocked&&(!s.passing||s.l>-.74)){',
+      '    const gap=blocked.d-s.d',
+      '    const gapSeconds=clamp(s.cruiseGapSeconds??1.5,1,2)',
+      '    const margin=s.passing?(blocked.wrecked?7.2:11.2):clamp(7.6+max(0,s.vel)*gapSeconds,10,76)',
+      '    target=min(target,max(0,blocked.speed+(gap-margin)*.536))',
+      '    target=min(target,sqrt(max(0,(gap-margin)*11.5+blocked.speed**2)))',
+      '  }',
+      '  const previous=Number.isFinite(s.cruiseTarget)?s.cruiseTarget:target',
+      '  s.cruiseTarget=target<previous?target:damp(previous,target,4.2,.112)'
+    ].join(String.fromCharCode(10)),
+    'time-based following distance and smooth target recovery'
+  );
+  replace(
+    [
+      '  s.cruiseLane=damp(s.cruiseLane,s.passing?-1.881:1.886,2.27,dt)',
+      '  const deficit=s.cruiseTarget-s.vel',
+      '  const correction=clamp((s.cruiseLane-s.l)*.466-s.lat*.108,-.963,.963)',
+      '  // A stationary obstacle needs a true stop while the passing lane is busy.',
+      '  if(s.cruiseTarget<.38&&s.vel<.85)return {turn:correction,throttle:0,brake:.32,hand:0}',
+      '  return {turn:correction,throttle:clamp(.24+deficit*.361,0,1),brake:clamp(-deficit*.178,0,.436),hand:0}'
+    ].join(String.fromCharCode(10)),
+    [
+      '  s.cruiseLane=damp(s.cruiseLane,s.passing?-1.881:1.886,2.27,dt)',
+      '  const deficit=s.cruiseTarget-s.vel',
+      '  const correction=clamp((s.cruiseLane-s.l)*.466-s.lat*.108,-.963,.963)',
+      '  const response=clamp(s.cruiseResponse??1,.88,1.14)',
+      '  // A stationary obstacle needs a true stop while the passing lane is busy.',
+      '  if(s.cruiseTarget<.38&&s.vel<.85)return {turn:correction,throttle:0,brake:.32,hand:0}',
+      '  return {turn:correction,throttle:clamp(.24+deficit*.361*response,0,1),brake:clamp(-deficit*.178*response,0,.436),hand:0}'
+    ].join(String.fromCharCode(10)),
+    'drive-style response'
+  );
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const replace=(needle,replacement,label)=>{
+    if(!updated.includes(needle))throw new Error('Could not add the Cruise Control screen: '+label);
+    updated=updated.replace(needle,replacement);
+  };
+  replace(
+    "bookmark:'Continue'}",
+    "bookmark:'Continue',cruise:'Cruise control'}",
+    'Cruise page title'
+  );
+  replace(
+    "+bookmark+row('route','Route map','pin')+challenge+times+",
+    "+bookmark+(!event&&!s.pair?row('cruise','Cruise control','speed',s.autopilot?'ACTIVE':'SET UP'):'')+row('route','Route map','pin')+challenge+times+",
+    'Pause menu entry'
+  );
+  const controlsAnchor="    if(this.page==='controls'){";
+  const cruisePage=[
+    "    if(this.page==='cruise'){",
+    "      const speedSteps=[0,60,70,80,90,100,110,120]",
+    "      const speedLimit=speedSteps[p.cruiseSpeed]??0",
+    "      const speedLabel=speedLimit===0?'Auto · road-aware':Math.round(speedLimit*(p.imperial?0.621371:1))+(p.imperial?' mph':' km/h')",
+    "      const gaps=['Close · 1.0 s','Balanced · 1.5 s','Far · 2.0 s']",
+    "      const responses=['Comfort','Balanced','Dynamic']",
+    "      const factor=p.imperial?0.621371:1",
+    "      const unit=p.imperial?' mph':' km/h'",
+    "      const currentSpeed=Math.round(s.kmh*factor)+unit",
+    "      const targetSpeed=s.autopilot?Math.round(Math.max(0,s.cruiseTarget||0)*3.6*factor)+unit:'—'",
+    "      const status=s.autopilot?(s.passing?'Overtaking':'Engaged'):'Standby'",
+    "      body='<div class=\"stack cruiseControlPanel\"><div class=\"kicker\">DRIVER ASSIST</div><div class=\"subhead\">Adaptive cruise control</div><div class=\"detail\">Cruise steers along the road, respects bends, follows traffic at a time-based distance and only overtakes when the passing lane is clear. Your speed setting is a maximum, not a command to exceed the road or traffic limit. Press the accelerator, brake or steering control to take over.</div>'+",
+    "        stats([['Status',status],['Current speed',currentSpeed],['Adaptive target',targetSpeed]])+",
+    "        adjust('cruise-speed','Maximum speed',speedLabel,'speed')+",
+    "        adjust('cruise-gap','Following distance',gaps[p.cruiseGap]||gaps[1],'distance')+",
+    "        adjust('cruise-response','Acceleration response',responses[p.cruiseResponse]||responses[1],'settings')+",
+    "        row('pilotDrive',s.autopilot?'Disengage cruise':'Engage cruise',s.autopilot?'pause':'play')+row('back','Back','left')+'</div>'",
+    "      footer=backHint",
+    "    }"
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!updated.includes("if(this.page==='cruise'){"))replace(controlsAnchor,cruisePage+controlsAnchor,'Cruise page insertion');
+  const arrowAnchor="      else if(this.page==='trial')this.act('set-rival',right?1:-1)";
+  replace(
+    arrowAnchor,
+    "      else if(this.page==='cruise'&&['cruise-speed','cruise-gap','cruise-response'].includes(this.items[this.index]?.dataset.action))this.act(this.items[this.index].dataset.action,right?1:-1)\n"+arrowAnchor,
+    'keyboard adjustment'
+  );
+  const actionAnchor="    if(name==='select'){";
+  const cruiseActions=[
+    "    if(this.page==='cruise'&&['cruise-speed','cruise-gap','cruise-response'].includes(name)){",
+    "      const definitions={",
+    "        'cruise-speed':{key:'cruiseSpeed',length:8},",
+    "        'cruise-gap':{key:'cruiseGap',length:3},",
+    "        'cruise-response':{key:'cruiseResponse',length:3}",
+    "      }",
+    "      const option=definitions[name]",
+    "      p[option.key]=(p[option.key]+step+option.length)%option.length",
+    "      const speedSteps=[0,60,70,80,90,100,110,120]",
+    "      s.cruiseSpeedLimit=(speedSteps[p.cruiseSpeed]||0)/3.6",
+    "      s.cruiseGapSeconds=[1,1.5,2][p.cruiseGap]??1.5",
+    "      s.cruiseResponse=[.88,1,1.14][p.cruiseResponse]??1",
+    "      app.save();this.build();app.audio.cue('tap');return",
+    "    }",
+    "    if(name==='pilotDrive'&&this.page==='cruise'){",
+    "      this.close();app.action('pilot');return",
+    "    }"
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!updated.includes("if(this.page==='cruise'&&['cruise-speed'"))replace(actionAnchor,cruiseActions+actionAnchor,'Cruise page actions');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/hud.js');
+  let updated=content;
+  const old="      text($('driveMode'),s.autopilot?'Cruise':s.assist)";
+  const replacement=[
+    "      const cruiseDisplay=Math.round(Math.max(0,s.cruiseTarget||0)*3.6*(this.imperial?0.621371:1))",
+    "      const cruiseLabel=s.cruiseTarget<.38?'HOLD':String(cruiseDisplay)",
+    "      text($('driveMode'),s.autopilot?'Cruise '+(s.passing?'PASS ':'')+cruiseLabel:s.assist)",
+    "      $('driveMode').classList.toggle('cruiseActive',!!s.autopilot)"
+  ].join(String.fromCharCode(10));
+  if(!updated.includes(old))throw new Error('Could not add the adaptive cruise HUD readout.');
+  updated=updated.replace(old,replacement);
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/style.css');
+  const css=[
+    '',
+    '/* STRADA v1.29.0: clear active-cruise state in the instrument cluster. */',
+    '#driveMode.cruiseActive{color:#ffd06a;text-shadow:0 0 8px #ffbf3155}',
+    '#driveMode.cruiseActive:before{content:\"● \";font-size:.72em}'
+  ].join(String.fromCharCode(10))+String.fromCharCode(10);
+  if(!content.includes('STRADA v1.29.0: clear active-cruise state'))write(file,content+css);
+}
+{
+  const {file,content}=read('src/mobile-enhancements.js');
+  let updated=content;
+  const oldTag="tag.textContent = 'STRADA · v1.28.1';";
+  const newTag="tag.textContent = 'STRADA · v1.29.0';";
+  if(updated.includes(oldTag))updated=updated.replace(oldTag,newTag);
+  else if(!updated.includes(newTag))throw new Error('Could not set the STRADA v1.29.0 build label.');
+  write(file,updated);
+}
+{
+  const main=read('src/main.js').content;
+  const traffic=read('src/traffic.js').content;
+  const menu=read('src/menu.js').content;
+  const hud=read('src/hud.js').content;
+  if(!main.includes('cruiseSpeed:0,cruiseGap:1,cruiseResponse:1')||!main.includes('s.cruiseSpeedLimit='))
+    throw new Error('Cruise settings persistence or activation check failed.');
+  if(!traffic.includes('s.cruiseSpeedLimit>0')||!traffic.includes('s.cruiseGapSeconds??1.5')||!traffic.includes('s.cruiseResponse??1'))
+    throw new Error('Adaptive cruise controller contract check failed.');
+  if(!menu.includes("if(this.page==='cruise'){")||!menu.includes("row('cruise','Cruise control'")||!menu.includes("'cruise-response'"))
+    throw new Error('Adaptive cruise menu contract check failed.');
+  if(!hud.includes('cruiseActive')||!hud.includes('cruiseDisplay'))
+    throw new Error('Adaptive cruise HUD contract check failed.');
+}
+console.log('Applied STRADA v1.29.0: adaptive cruise with a selectable speed cap, time-based following distance, comfort/balanced/dynamic response, an in-pause setup screen, and live target feedback. Existing route steering and safe overtake planning are retained.');
