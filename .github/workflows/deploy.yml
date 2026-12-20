@@ -26,8 +26,25 @@ jobs:
         with:
           node-version: 22
 
-      - name: Download the original STRADA source
-        run: git clone --depth 1 https://github.com/Leonxlnx/Strada.git upstream
+      - name: Download the original STRADA source (pinned with retry)
+        shell: bash
+        run: |
+          SOURCE_SHA=49c6e860c5370dbeac152e8b1a59f57cb88c219a
+          for attempt in 1 2 3; do
+            rm -rf upstream
+            if git clone --depth 1 --no-checkout https://github.com/Leonxlnx/Strada.git upstream \
+              && git -C upstream fetch --depth 1 origin "$SOURCE_SHA" \
+              && git -C upstream checkout --detach "$SOURCE_SHA"; then
+              echo "Using upstream STRADA source $SOURCE_SHA"
+              exit 0
+            fi
+            if [ "$attempt" -lt 3 ]; then
+              echo "Upstream download failed; retrying in $((attempt * 5)) seconds."
+              sleep $((attempt * 5))
+            fi
+          done
+          echo "::error::Could not download the pinned STRADA source after three attempts."
+          exit 1
 
       - name: Apply iPhone enhancements
         run: node scripts/patch-mobile.mjs upstream
