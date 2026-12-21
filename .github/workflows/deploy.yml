@@ -66,7 +66,7 @@ jobs:
         working-directory: upstream
 
       - name: Install Chromium and FFmpeg for mobile browser playtests
-        run: npx playwright install --with-deps chromium ffmpeg
+        run: npx playwright install --with-deps chromium
         working-directory: upstream
 
       - name: Build static game

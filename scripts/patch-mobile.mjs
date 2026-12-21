@@ -3109,8 +3109,8 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     'align the shifted bank normal samples'
   );
   replace(
-    "      const offsets=cuts.slice()",
-    "      const offsets=cuts.map(v=>v+(worldStyle==='highway'?5.4:0))",
+    "    const offsets=cuts.slice()",
+    "    const offsets=cuts.map(v=>v+(worldStyle==='highway'?5.4:0))",
     'start highway terrain beyond the outside shoulder'
   );
   replace(
