@@ -3675,4 +3675,15 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   write(file,updated);
 }
 
+
+{
+  const {file,content}=read('src/renderer.js');
+  let updated=content;
+  const old="worldStyle==='desert'||worldStyle==='ocean'";
+  const count=updated.split(old).length-1;
+  if(count<2)throw new Error('Four-Lane renderer isolation targets were not found.');
+  updated=updated.split(old).join("worldStyle==='desert'||worldStyle==='ocean'||worldStyle==='highway'");
+  write(file,updated);
+}
+
 console.log('Applied STRADA v1.31.0 Four-Lane Expressway: wide streamed asphalt, two lanes per direction, concrete median collision, outer guardrails, route-aware traffic, multiplayer lane bounds and dual-carriageway minimap.');
