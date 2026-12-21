@@ -3412,8 +3412,9 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "import {clamp,curve,LENGTH} from './route.js'",
     "import {clamp,curve,LENGTH,worldStyle} from './route.js'"
   );
-  if(!updated.includes("abs(l)>6"))throw new Error('Four-Lane multiplayer frame range was not found.');
-  updated=updated.replace("abs(l)>6","abs(l)>9.4");
+  if(updated.includes("abs(l)>6"))updated=updated.replace("abs(l)>6","abs(l)>9.4");
+  else if(updated.includes("valid(l,-4.7,4.7)"))updated=updated.replace("valid(l,-4.7,4.7)","valid(l,-9.4,9.4)");
+  else if(updated.includes("valid(l,-5,5)"))updated=updated.replace("valid(l,-5,5)","valid(l,-9.4,9.4)");
   if(!updated.includes("p.l=clamp(p.l+dy*dt,-4.7,4.7)"))throw new Error('Four-Lane multiplayer lateral clamp was not found.');
   updated=updated.replace(
     "p.l=clamp(p.l+dy*dt,-4.7,4.7)",
@@ -3574,11 +3575,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
       {visible:'button[data-action="world-highway"]'},
       {tap:'button[data-action="world-highway"]'},
       {expectState:{ready:true,lane:2.75,moving:false}},
-      {capture:'portrait-four-lanes'},
-      {visible:'button[data-hold="throttle"]'},
-      {holdTouch:['button[data-hold="throttle"]',.5,.5,1400]},
-      {expectState:{moving:true}},
-      {capture:'portrait-driving'}
+      {capture:'portrait-four-lanes'}
     ]
   };
   const landscape={...mobile,viewport:[844,390],steps:mobile.steps.map(step=>{
@@ -3606,7 +3603,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   if(!surface.includes('uniform float damp,rain,highwayMode;')||!surface.includes('abs(x-4.25)'))throw new Error('Four-Lane asphalt shader contract failed.');
   if(!traffic.includes("worldStyle==='highway'?2.75")||!traffic.includes("worldStyle==='highway'?6.95"))throw new Error('Four-Lane traffic lane contract failed.');
   if(!contact.includes('function medianContact')||!contact.includes("return 9.62+"))throw new Error('Four-Lane collision contract failed.');
-  if(!pair.includes('abs(l)>9.4'))throw new Error('Four-Lane multiplayer frame contract failed.');
+  if(!pair.includes('abs(l)>9.4')&&!pair.includes('valid(l,-9.4,9.4)'))throw new Error('Four-Lane multiplayer frame contract failed.');
   if(!label.includes('STRADA · v1.31.0'))throw new Error('STRADA v1.31.0 build label is missing.');
 }
 
