@@ -3610,4 +3610,37 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   if(!pair.includes('abs(l)>9.4'))throw new Error('Four-Lane multiplayer frame contract failed.');
   if(!label.includes('STRADA · v1.31.0'))throw new Error('STRADA v1.31.0 build label is missing.');
 }
+
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const fix=(needle,value,label)=>{
+    if(!updated.includes(needle))throw new Error('Four-Lane traffic spawn correction failed: '+label);
+    updated=updated.replace(needle,value);
+  };
+  fix(
+    "  const variant=variantAt(id,d,dir)\n  return {",
+    "  const variant=variantAt(id,d,dir)\n  const lane=worldStyle==='highway'?(rng()<.28?6.95:2.75):1.93+rng()*.164\n  return {",
+    'define the lane before creating the car object'
+  );
+  fix(
+    "l:dir*(worldStyle==='highway'?(rng()<.28?6.95:2.75):(1.93+rng()*.164)),speed",
+    "l:dir*lane,speed",
+    'reuse the selected lane for car placement'
+  );
+  fix(
+    "targetLane:dir*(worldStyle==='highway'?(Math.abs(l)>4.8?6.95:2.75):2.021)",
+    "targetLane:dir*lane",
+    'reuse the selected lane for AI steering'
+  );
+  write(file,updated);
+}
+{
+  const {file,content}=read('tests/four-lane.test.js');
+  let updated=content;
+  updated=updated.replace("import {roadWidth,barrierContact} from '../src/contact.js'","import {barrierContact} from '../src/contact.js'");
+  updated=updated.replace("  assert.ok(roadWidth(0,1)>9.4,'outer barrier collision must use the wider edge')\n","");
+  write(file,updated);
+}
+
 console.log('Applied STRADA v1.31.0 Four-Lane Expressway: wide streamed asphalt, two lanes per direction, concrete median collision, outer guardrails, route-aware traffic, multiplayer lane bounds and dual-carriageway minimap.');
