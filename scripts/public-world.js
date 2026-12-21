@@ -346,7 +346,7 @@ export class PublicWorld {
       this.raceWait='Race in progress'
       this.app.restart(startDistance,'sprint')
       const state=this.app.state
-      state.l=Number.isFinite(grid?.lane)?grid.lane:1.42
+      state.l=worldId==='highway'?2.75:(Number.isFinite(grid?.lane)?grid.lane:1.42)
       state.cruiseLane=state.l
       state.entry=startDistance
       state.finishD=Math.min(LENGTH,startDistance+STAGE)

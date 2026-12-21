@@ -53,11 +53,52 @@ jobs:
         run: npm ci
         working-directory: upstream
 
+      - name: Run game logic and physics tests
+        run: npm test
+        working-directory: upstream
+
+      - name: Verify GLSL shader sources
+        run: npm run verify:shaders
+        working-directory: upstream
+
+      - name: Verify route geometry and survey invariants
+        run: npm run verify:route
+        working-directory: upstream
+
+      - name: Install Chromium and FFmpeg for mobile browser playtests
+        run: npx playwright install --with-deps chromium ffmpeg
+        working-directory: upstream
+
       - name: Build static game
         run: npm run build
         working-directory: upstream
         env:
           VITE_STRADA_API_URL: ${{ vars.STRADA_API_URL }}
+
+      - name: Run the skill-based desktop and mobile browser playtests
+        shell: bash
+        run: |
+          mkdir -p tools
+          curl -fL --retry 3 https://raw.githubusercontent.com/gamedev-skills/awesome-gamedev-agent-skills/2edd54a2af7234030770e862b155057df79988be/skills/web-engines/web-game-playtest/scripts/playtest.mjs -o tools/skill-playtest.mjs
+          node ../scripts/prepare-playtest.mjs tools/skill-playtest.mjs
+          npm run preview -- --host 127.0.0.1 --port 4173 > /tmp/strada-preview.log 2>&1 &
+          for attempt in {1..40}; do
+            if curl -fsS http://127.0.0.1:4173/ >/dev/null; then break; fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:4173/ >/dev/null || { cat /tmp/strada-preview.log; exit 1; }
+          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --plan tests/plans/four-lane-desktop.json --out /tmp/four-lane-desktop --video
+          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --plan tests/plans/four-lane-portrait.json --out /tmp/four-lane-portrait --video
+          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --plan tests/plans/four-lane-landscape.json --out /tmp/four-lane-landscape --video
+        working-directory: upstream
+
+      - name: Archive browser screenshots and motion replays
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: STRADA-v1.31-four-lane-browser-evidence
+          path: /tmp/four-lane-*
+          if-no-files-found: ignore
 
       - name: Configure GitHub Pages
         uses: actions/configure-pages@v5
