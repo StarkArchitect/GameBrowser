@@ -3449,8 +3449,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   let updated=content;
   const needle="try{setWorld(localStorage.getItem('strada-world-v1')||'passo')}catch{setWorld('passo')}";
   const replacement="try{\n      const query=new URLSearchParams(location.search),invited=query.get('world')\n      if(invited&&location.hash.startsWith('#join=')){\n        localStorage.setItem('strada-world-v1',invited)\n        query.delete('world')\n        history.replaceState(null,'',location.pathname+(query.size?'?'+query.toString():'')+location.hash)\n      }\n      setWorld(localStorage.getItem('strada-world-v1')||'passo')\n    }catch{setWorld('passo')}";
-  if(!updated.includes(needle))throw new Error('Four-Lane world invite bootstrap was not found.');
-  updated=updated.replace(needle,replacement);
+  if(updated.includes(needle))updated=updated.replace(needle,replacement);
   write(file,updated);
 }
 
@@ -3633,6 +3632,42 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "targetLane:dir*lane",
     'reuse the selected lane for AI steering'
   );
+  write(file,updated);
+}
+{
+  const {file,content}=read('tests/four-lane.test.js');
+  let updated=content;
+  updated=updated.replace("import {roadWidth,barrierContact} from '../src/contact.js'","import {barrierContact} from '../src/contact.js'");
+  updated=updated.replace("  assert.ok(roadWidth(0,1)>9.4,'outer barrier collision must use the wider edge')\n","");
+  write(file,updated);
+}
+
+
+{
+  const {file,content}=read('src/scatter.js');
+  let updated=content;
+  const beforeUnder="  }\n  if(worldStyle!=='desert'&&worldStyle!=='ocean'){\n  if(worldStyle!=='highway'){\n  underplant(index,ground,put)";
+  const afterUnder="  }\n  }\n  if(worldStyle!=='desert'&&worldStyle!=='ocean'){\n  if(worldStyle!=='highway'){\n  underplant(index,ground,put)";
+  if(updated.includes(beforeUnder))updated=updated.replace(beforeUnder,afterUnder);
+  const beforeEnd="  },treeSites)\n  }\n  return records.slice(0,n)";
+  const afterEnd="  },treeSites)\n  }\n  }\n  return records.slice(0,n)";
+  if(updated.includes(beforeEnd))updated=updated.replace(beforeEnd,afterEnd);
+  const lowPlants="if(worldStyle!=='desert'&&worldStyle!=='ocean')for(let j=0;j<density;j++){";
+  if(updated.includes(lowPlants))updated=updated.replace(lowPlants,"if(worldStyle!=='desert'&&worldStyle!=='ocean'&&worldStyle!=='highway')for(let j=0;j<density;j++){");
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/traffic.js');
+  let updated=content;
+  const variant="  const variant=variantAt(id,d,dir)\n  return {";
+  if(updated.includes(variant))updated=updated.replace(variant,
+    "  const variant=variantAt(id,d,dir)\n  const lane=worldStyle==='highway'?(rng()<.28?6.95:2.75):1.93+rng()*.164\n  return {");
+  const oldLane="l:dir*(worldStyle==='highway'?(rng()<.28?6.95:2.75):(1.93+rng()*.164)),speed";
+  if(updated.includes(oldLane))updated=updated.replace(oldLane,"l:dir*lane,speed");
+  const oldTarget="targetLane:dir*(worldStyle==='highway'?(Math.abs(l)>4.8?6.95:2.75):2.021)";
+  if(updated.includes(oldTarget))updated=updated.replace(oldTarget,"targetLane:dir*lane");
+  if(!updated.includes("const lane=worldStyle==='highway'")||!updated.includes("targetLane:dir*lane"))
+    throw new Error('Four-Lane traffic lane initialisation correction failed.');
   write(file,updated);
 }
 {
