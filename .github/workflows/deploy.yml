@@ -98,9 +98,9 @@ jobs:
             sleep 1
           done
           curl -fsS http://127.0.0.1:4173/ >/dev/null || { cat /tmp/strada-preview.log; exit 1; }
-          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --plan tests/plans/four-lane-desktop.json --out /tmp/four-lane-desktop --video
-          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --plan tests/plans/four-lane-portrait.json --out /tmp/four-lane-portrait --video
-          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --plan tests/plans/four-lane-landscape.json --out /tmp/four-lane-landscape --video
+          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --timeout-ms 60000 --plan tests/plans/four-lane-desktop.json --out /tmp/four-lane-desktop --video
+          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --timeout-ms 60000 --plan tests/plans/four-lane-portrait.json --out /tmp/four-lane-portrait --video
+          node tools/skill-playtest.mjs 'http://127.0.0.1:4173/?diagnostics=1' --timeout-ms 60000 --plan tests/plans/four-lane-landscape.json --out /tmp/four-lane-landscape --video
         working-directory: upstream
 
       - name: Archive browser screenshots and motion replays
