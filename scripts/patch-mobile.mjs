@@ -3486,6 +3486,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "import {setWorld,worldId,worldStyle,sections,curve} from '../src/route.js'",
     "import {loadBridges} from '../src/bridges.js'",
     "import {loadTunnels} from '../src/tunnels.js'",
+    "import {cartography} from '../src/chart.js'",
     "import {roadData} from '../src/road.js'",
     "import {Drive} from '../src/drive.js'",
     "import {roadWidth,barrierContact} from '../src/contact.js'",
@@ -3534,6 +3535,12 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "  assert.equal(tunnel.root.children.length,0)",
     "  assert.equal(typeof bridge.update,'function')",
     "  assert.equal(typeof tunnel.update,'function')",
+    "})",
+    "",
+    "test('dry highway minimap tiles do not require an Alpine waterline',()=>{",
+    "  const map=cartography(-1)",
+    "  assert.ok(Array.isArray(map.shore))",
+    "  assert.equal(map.shore.length,0)",
     "})",
     "",
     "test('world switching blocks active sessions but not online availability',()=>{",
@@ -3698,6 +3705,51 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   const count=updated.split(old).length-1;
   if(count<2)throw new Error('Four-Lane renderer isolation targets were not found.');
   updated=updated.split(old).join("worldStyle==='desert'||worldStyle==='ocean'||worldStyle==='highway'");
+  write(file,updated);
+}
+
+
+/* The dry expressway has no Alpine lake shoreline; map tiles must allow a land-only edge. */
+{
+  const {file,content}=read('src/chart.js');
+  let updated=content;
+  const oldImport="import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges} from './route.js'";
+  const nextImport="import {CHUNK,roadPoint,groundPoint,creekWidth,creeks,bridges,tunnels,ranges,worldStyle} from './route.js'";
+  if(updated.includes(oldImport))updated=updated.replace(oldImport,nextImport);
+  else if(!updated.includes(nextImport))throw new Error('Dry-route map style import target missing.');
+  const oldMissing="    if(!covered)throw Error('Missing waterline at '+d)";
+  const nextMissing="    if(!covered&&worldStyle!=='highway')throw Error('Missing waterline at '+d)";
+  if(updated.includes(oldMissing))updated=updated.replace(oldMissing,nextMissing);
+  else if(!updated.includes("if(!covered&&worldStyle!=='highway')"))throw new Error('Dry-route map shoreline guard target missing.');
+  const oldPaint=`      const water=new Path2D()
+      let firstZ,endZ
+      for(let k=lo;k<=hi;k++){
+        if(!this.tiles.has(k))this.tiles.set(k,chartPaths(cartography(k)))
+        const block=this.tiles.get(k)
+        if(k===lo)firstZ=block.shore[1]
+        trace(water,block.shore)
+        endZ=block.shore.at(-1)
+      }
+      water.lineTo(-1700,endZ);water.lineTo(-1700,firstZ);water.closePath()
+      this.water=water`;
+  const nextPaint=`      const water=new Path2D()
+      let firstZ,endZ,hasWater=false
+      for(let k=lo;k<=hi;k++){
+        if(!this.tiles.has(k))this.tiles.set(k,chartPaths(cartography(k)))
+        const block=this.tiles.get(k)
+        if(block.shore.length>=4){
+          if(!hasWater)firstZ=block.shore[1]
+          trace(water,block.shore)
+          endZ=block.shore.at(-1)
+          hasWater=true
+        }
+      }
+      if(hasWater&&Number.isFinite(firstZ)&&Number.isFinite(endZ)){
+        water.lineTo(-1700,endZ);water.lineTo(-1700,firstZ);water.closePath()
+      }
+      this.water=water`;
+  if(updated.includes(oldPaint))updated=updated.replace(oldPaint,nextPaint);
+  else if(!updated.includes("let firstZ,endZ,hasWater=false"))throw new Error('Dry-route minimap path construction target missing.');
   write(file,updated);
 }
 
