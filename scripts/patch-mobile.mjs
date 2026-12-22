@@ -3544,7 +3544,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   const desktop={
     viewport:[1280,720],
     steps:[
-      {visible:'canvas'},
+      {visible:'canvas#world'},
       {expectState:{ready:true}},
       {capture:'initial'},
       {press:'Escape'},
@@ -3563,7 +3563,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     viewport:[390,844],
     touch:true,
     steps:[
-      {visible:'canvas'},
+      {visible:'canvas#world'},
       {expectState:{ready:true}},
       {capture:'portrait-initial'},
       {tap:'button[data-do="pause"]'},
