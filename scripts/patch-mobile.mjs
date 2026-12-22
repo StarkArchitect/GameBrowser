@@ -3484,6 +3484,8 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "import assert from 'node:assert/strict'",
     "import {readFileSync} from 'node:fs'",
     "import {setWorld,worldId,worldStyle,sections,curve} from '../src/route.js'",
+    "import {loadBridges} from '../src/bridges.js'",
+    "import {loadTunnels} from '../src/tunnels.js'",
     "import {roadData} from '../src/road.js'",
     "import {Drive} from '../src/drive.js'",
     "import {roadWidth,barrierContact} from '../src/contact.js'",
@@ -3524,6 +3526,14 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "    const lane=Math.abs(car.l)",
     "    assert.ok((lane>2.1&&lane<3.5)||(lane>6.2&&lane<7.6),'traffic lane '+car.l+' must stay on the paved carriageway')",
     "  }",
+    "})",
+    "",
+    "test('routes without bridges or tunnels skip the Alpine survey loaders',async()=>{",
+    "  const [bridge,tunnel]=await Promise.all([loadBridges({},{}),loadTunnels({}, {})])",
+    "  assert.equal(bridge.root.children.length,0)",
+    "  assert.equal(tunnel.root.children.length,0)",
+    "  assert.equal(typeof bridge.update,'function')",
+    "  assert.equal(typeof tunnel.update,'function')",
     "})",
     "",
     "test('world switching blocks active sessions but not online availability',()=>{",
@@ -3743,7 +3753,7 @@ console.log('Applied STRADA v1.31.0 Four-Lane Expressway: wide streamed asphalt,
   else if(!content.includes(nextGuard))throw new Error('Four-Lane online availability guard target was not found.');
 }
 
-/* Worlds without Alpine spans must not unpack Alpine-only bridge/tunnel surveys. */
+/* Verify non-Alpine routes skip structure surveys instead of unpacking mismatched assets. */
 {
   const {file,content}=read('src/bridges.js');
   const old="export async function loadBridges(u,images){\n  const [buffer,atlas]=await Promise.all([";
