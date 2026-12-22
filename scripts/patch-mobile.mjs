@@ -3457,11 +3457,10 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
 {
   const {file,content}=read('src/public-world.js');
   let updated=content;
-  if(!updated.includes("state.l=Number.isFinite(grid?.lane)?grid.lane:1.42"))throw new Error('Four-Lane public race start lane was not found.');
-  updated=updated.replace(
-    "state.l=Number.isFinite(grid?.lane)?grid.lane:1.42",
-    "state.l=worldId==='highway'?2.75:(Number.isFinite(grid?.lane)?grid.lane:1.42)"
-  );
+  const oldLane="state.l=Number.isFinite(grid?.lane)?grid.lane:1.42";
+  const highwayLane="state.l=worldId==='highway'?2.75:(Number.isFinite(grid?.lane)?grid.lane:1.42)";
+  if(updated.includes(oldLane))updated=updated.replace(oldLane,highwayLane);
+  else if(!updated.includes(highwayLane))throw new Error('Four-Lane public race start lane was not found.');
   write(file,updated);
 }
 
