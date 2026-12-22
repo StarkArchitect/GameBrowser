@@ -66,8 +66,8 @@ jobs:
           npm run verify:shaders
           status=$?
           if [ -f temp/glsl/programs/hill.frag ]; then
-            echo "Generated hill.frag around compiler line 206:"
-            nl -ba temp/glsl/programs/hill.frag | sed -n '198,212p'
+            echo "Generated hill.frag around compiler line 222:"
+            nl -ba temp/glsl/programs/hill.frag | sed -n '216,230p'
           fi
           exit $status
         working-directory: upstream
