@@ -1537,7 +1537,7 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
     "uniform float damp,terrainMode;\nuniform vec2 canopySample;",
     'terrain shader uniform');
   replace("    vec3 hill=mix(vec3(.293,.269,.221),vec3(.204,.238,.084),smoothstep(.142,.862,n.y))",
-    "    vec3 hill=mix(vec3(.293,.269,.221),vec3(.204,.238,.084),smoothstep(.142,.862,n.y))\n    hill=mix(hill,vec3(.48,.344,.211)+texture2D(fields,P.xz*.17).rrr*.065,terrainMode)",
+    "    vec3 hill=mix(vec3(.293,.269,.221),vec3(.204,.238,.084),smoothstep(.142,.862,n.y))\n    hill=mix(hill,vec3(.48,.344,.211)+texture2D(fields,P.xz*.17).rrr*.065,terrainMode);",
     'distant desert hill palette');
   replace("      gl_FragColor=vec4(aerial(highlandColour(P,n),P),1.);",
     "      vec3 remote=highlandColour(P,n)\n      remote=mix(remote,vec3(.51,.373,.239),terrainMode)\n      gl_FragColor=vec4(aerial(remote,P),1.);",
