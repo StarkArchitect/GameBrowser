@@ -3058,7 +3058,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   );
   replace(
     "export function terrainHeight(d,l){\n  if(pathProfile.style==='ocean')return -7.28",
-    "export function terrainHeight(d,l){\n  if(pathProfile.style==='highway'){\n    const side=Math.abs(l)\n    const base=altitude(d)+bank(d)*clamp(l,-32,32)-.00117*l*l-.065\n    if(side<=9.59)return base\n    const distance=side-9.59\n    const texture=noise(d*.013+l*.027)*.055+Math.sin(d*.021+l*.083)*.035\n    const embankment=Math.max(0,distance-.45)*.235+Math.min(.45,distance)*.08\n    return base+embankment+texture*Math.min(1,distance/2)\n  }\n  if(pathProfile.style==='ocean')return -7.28",
+    "export function terrainHeight(d,l){\n  if(pathProfile.style==='highway'){\n    const side=Math.abs(l)\n    const base=altitude(d)+bank(d)*clamp(l,-32,32)-.00117*l*l-.065\n    if(side<=9.59)return base\n    const distance=side-9.59\n    const texture=noise(d*.013,l*.027)*.055+Math.sin(d*.021+l*.083)*.035\n    const embankment=Math.max(0,distance-.45)*.235+Math.min(.45,distance)*.08\n    return base+embankment+texture*Math.min(1,distance/2)\n  }\n  if(pathProfile.style==='ocean')return -7.28",
     'build a shoulder that begins beyond the widened pavement'
   );
   write(file,updated);
