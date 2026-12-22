@@ -3158,7 +3158,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     'keep the old single-carriageway timing transponder out of the median'
   );
   replace(
-    "uniform float damp;\nuniform vec2 canopySample;",
+    "uniform float damp,terrainMode;\nuniform vec2 canopySample;",
     "uniform float damp,terrainMode,highwayMode;\nuniform vec2 canopySample;",
     'terrain shader highway uniform'
   );
