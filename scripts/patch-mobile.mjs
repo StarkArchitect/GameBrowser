@@ -3482,6 +3482,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   const testLines=[
     "import test from 'node:test'",
     "import assert from 'node:assert/strict'",
+    "import {readFileSync} from 'node:fs'",
     "import {setWorld,worldId,worldStyle,sections,curve} from '../src/route.js'",
     "import {roadData} from '../src/road.js'",
     "import {Drive} from '../src/drive.js'",
@@ -3523,6 +3524,13 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "    const lane=Math.abs(car.l)",
     "    assert.ok((lane>2.1&&lane<3.5)||(lane>6.2&&lane<7.6),'traffic lane '+car.l+' must stay on the paved carriageway')",
     "  }",
+    "})",
+    "",
+    "test('world switching blocks active sessions but not online availability',()=>{",
+    "  const menu=readFileSync(new URL('../src/menu.js',import.meta.url),'utf8')",
+    "  const guard=menu.match(/if\\(app\\.career\\?\\.active[^)]*\\)/)?.[0]||''",
+    "  assert.match(guard,/app\\.duo\\?\\.active/)",
+    "  assert.doesNotMatch(guard,/app\\.duo\\?\\.online/)",
     "})",
     "",
     "test('the median pushes a car back into its carriageway',()=>{",
@@ -3722,4 +3730,15 @@ console.log('Applied STRADA v1.31.0 Four-Lane Expressway: wide streamed asphalt,
   if(updated.includes(oldExpose))updated=updated.replace(oldExpose,nextExpose);
   else if(!updated.includes(nextExpose))throw new Error('Four-Lane route diagnostics exposure target was not found.');
   write(file,updated);
+}
+
+
+// Online multiplayer being available is not the same as a live private-drive session.
+// Allow world changes on the public website unless a room is actually active.
+{
+  const {file,content}=read('src/menu.js');
+  const oldGuard="if(app.career?.active||app.state?.racing||app.state?.competing||app.duo?.online)";
+  const nextGuard="if(app.career?.active||app.state?.racing||app.state?.competing||app.duo?.active)";
+  if(content.includes(oldGuard))write(file,content.replace(oldGuard,nextGuard));
+  else if(!content.includes(nextGuard))throw new Error('Four-Lane online availability guard target was not found.');
 }
