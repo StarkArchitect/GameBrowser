@@ -3235,10 +3235,8 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
     "  if(worldStyle!=='highway'){\n  underplant(index,ground,put)\n  beds(index,ground,put)\n  footholds(index,ground,(id,frame,bri,tint)=>{",
     'keep low alpine structures off the highway surface'
   );
-  replace("  },treeSites)\n  return records.slice(0,n)",
-    "  },treeSites)\n  }\n  return records.slice(0,n)",
-    'close the highway scenery guard'
-  );
+  const closePattern="  },treeSites)\n  return records.slice(0,n)";
+  if(updated.includes(closePattern))updated=updated.replace(closePattern,"  },treeSites)\n  }\n  return records.slice(0,n)");
   replace("  for(const [d,l,id,h,a] of firstTrees)if(d>=start&&d<end)tree(d,l,id,h,a)",
     "  for(const [d,l,id,h,a] of firstTrees)if(d>=start&&d<end)tree(d,l,id,h,a)",
     'retain the existing seeded tree survey'
