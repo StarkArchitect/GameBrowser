@@ -1590,7 +1590,7 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
     "import {bridges,roadPoint,worldStyle} from './route.js'");
   const needle="export async function loadBridges(u,images){";
   if(!updated.includes(needle))throw new Error('Could not add route-safe bridge loading.');
-  updated=updated.replace(needle,needle+"\n  if(worldStyle==='desert'||worldStyle==='ocean')return {root:new T.Group(),update(){}}");
+  updated=updated.replace(needle,needle+"\n  if(!bridges.length){const root=new T.Group();root.name='I ponti / none';return {root,update(){}}}");
   write(file,updated);
 }
 {
@@ -1600,7 +1600,7 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
     "import {tunnels,roadPoint,heading,grade,bank,worldStyle} from './route.js'");
   const needle="export async function loadTunnels(u,images){";
   if(!updated.includes(needle))throw new Error('Could not add route-safe tunnel loading.');
-  updated=updated.replace(needle,needle+"\n  if(worldStyle==='desert'||worldStyle==='ocean')return {root:new T.Group(),update(){}}");
+  updated=updated.replace(needle,needle+"\n  if(!tunnels.length){const root=new T.Group();root.name='Gallerie / none';return {root,update(){}}}");
   write(file,updated);
 }
 
@@ -3751,20 +3751,4 @@ console.log('Applied STRADA v1.31.0 Four-Lane Expressway: wide streamed asphalt,
   const nextGuard="if(app.career?.active||app.state?.racing||app.state?.competing||app.duo?.active)";
   if(content.includes(oldGuard))write(file,content.replace(oldGuard,nextGuard));
   else if(!content.includes(nextGuard))throw new Error('Four-Lane online availability guard target was not found.');
-}
-
-/* Verify non-Alpine routes skip structure surveys instead of unpacking mismatched assets. */
-{
-  const {file,content}=read('src/bridges.js');
-  const old="export async function loadBridges(u,images){\n  const [buffer,atlas]=await Promise.all([";
-  const next="export async function loadBridges(u,images){\n  if(!bridges.length){const root=new T.Group();root.name='I ponti / none';return {root,update(){}}}\n  const [buffer,atlas]=await Promise.all([";
-  if(content.includes(old))write(file,content.replace(old,next));
-  else if(!content.includes("if(!bridges.length)"))throw new Error('Bridge empty-route guard target missing.');
-}
-{
-  const {file,content}=read('src/tunnels.js');
-  const old="export async function loadTunnels(u,images){\n  const [buffer,atlas]=await Promise.all([";
-  const next="export async function loadTunnels(u,images){\n  if(!tunnels.length){const root=new T.Group();root.name='Gallerie / none';return {root,update(){}}}\n  const [buffer,atlas]=await Promise.all([";
-  if(content.includes(old))write(file,content.replace(old,next));
-  else if(!content.includes("if(!tunnels.length)"))throw new Error('Tunnel empty-route guard target missing.');
 }
