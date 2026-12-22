@@ -3343,7 +3343,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
   write(file,updated);
 }
 {
-  const {file,content}=read('scripts/smart-traffic.js');
+  const {file,content}=read('src/smart-traffic.js');
   let updated=content;
   updated=updated.replace(
     "import {curve,ranges,towns} from './route.js';",
