@@ -3552,7 +3552,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
       {click:'button[data-action="worlds"]'},
       {visible:'button[data-action="world-highway"]'},
       {click:'button[data-action="world-highway"]'},
-      {expectState:{ready:true,lane:2.75,moving:false}},
+      {expectState:{ready:true,worldId:'highway',worldStyle:'highway',lane:2.75,moving:false}},
       {capture:'four-lanes-loaded'},
       {hold:['ArrowUp',1400]},
       {expectState:{moving:true}},
@@ -3571,7 +3571,7 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
       {tap:'button[data-action="worlds"]'},
       {visible:'button[data-action="world-highway"]'},
       {tap:'button[data-action="world-highway"]'},
-      {expectState:{ready:true,lane:2.75,moving:false}},
+      {expectState:{ready:true,worldId:'highway',worldStyle:'highway',lane:2.75,moving:false}},
       {capture:'portrait-four-lanes'}
     ]
   };
