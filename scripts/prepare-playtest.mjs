@@ -15,7 +15,7 @@ const newFailedRequest = `page.on('requestfailed', req => {
       report.errors.push(pathname + ' ' + reason);
     });`;
 if (source.includes(oldFailedRequest)) source = source.replace(oldFailedRequest, newFailedRequest);
-else if (!source.includes('Route selection intentionally reloads')) throw new Error('Could not locate the playtest failed-request handler.');
+else if (!source.includes('Switching routes reloads the document')) throw new Error('Could not locate the playtest failed-request handler.');
 if (!source.includes('window.__stradaPlaytestHookInstalled')) {
   const hook = marker + "\n    await page.addInitScript(() => {
       const originalConsoleError = console.error.bind(console);
