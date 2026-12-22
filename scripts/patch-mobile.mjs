@@ -3695,3 +3695,31 @@ console.log('Applied STRADA v1.31.0 Four-Lane Expressway: wide streamed asphalt,
   else if(!updated.includes(next))throw new Error('Four-Lane browser diagnostics exposure target was not found.');
   write(file,updated);
 }
+
+
+{
+  const {file,content}=read('src/menu.js');
+  let updated=content;
+  const old="      try{localStorage.setItem('strada-world-v1',id);app.save()}catch{}\n      location.reload()";
+  const next="      try{localStorage.setItem('strada-world-v1',id);app.save()}catch{}\n      const target=new URL(location.href);target.searchParams.set('world',id);location.assign(target.href)";
+  if(updated.includes(old))updated=updated.replace(old,next);
+  else if(!updated.includes("target.searchParams.set('world',id)"))throw new Error('Four-Lane explicit world navigation target was not found.');
+  write(file,updated);
+}
+{
+  const {file,content}=read('src/main.js');
+  let updated=content;
+  const oldImport="import {clamp,tunnelShade,sections,setWorld} from './route.js'";
+  const nextImport="import {clamp,tunnelShade,sections,setWorld,worldId,worldStyle} from './route.js'";
+  if(updated.includes(oldImport))updated=updated.replace(oldImport,nextImport);
+  else if(!updated.includes(nextImport))throw new Error('Four-Lane route diagnostics import target was not found.');
+  const oldBoot="try{\n      const query=new URLSearchParams(location.search),invited=query.get('world')\n      if(invited&&location.hash.startsWith('#join=')){\n        localStorage.setItem('strada-world-v1',invited)\n        query.delete('world')\n        history.replaceState(null,'',location.pathname+(query.size?'?'+query.toString():'')+location.hash)\n      }\n      setWorld(localStorage.getItem('strada-world-v1')||'passo')\n    }catch{setWorld('passo')}";
+  const nextBoot="try{\n      const query=new URLSearchParams(location.search),requested=query.get('world')\n      if(requested){localStorage.setItem('strada-world-v1',requested);query.delete('world');history.replaceState(null,'',location.pathname+(query.size?'?'+query.toString():'')+location.hash)}\n      setWorld(requested||localStorage.getItem('strada-world-v1')||'passo')\n    }catch{setWorld('passo')}";
+  if(updated.includes(oldBoot))updated=updated.replace(oldBoot,nextBoot);
+  else if(!updated.includes("setWorld(requested||localStorage.getItem('strada-world-v1')||'passo')"))throw new Error('Four-Lane explicit route boot target was not found.');
+  const oldExpose="Object.assign(window,{game,state:this.state,app:this,ready:true})";
+  const nextExpose="Object.assign(window,{game,state:this.state,app:this,ready:true,worldId,worldStyle})";
+  if(updated.includes(oldExpose))updated=updated.replace(oldExpose,nextExpose);
+  else if(!updated.includes(nextExpose))throw new Error('Four-Lane route diagnostics exposure target was not found.');
+  write(file,updated);
+}
