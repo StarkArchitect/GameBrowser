@@ -3579,8 +3579,9 @@ console.log('Applied STRADA v1.30.0 Smart Traffic: conservative NPC overtaking, 
       {click:'button[data-action="world-highway"]'},
       {expectState:{ready:true,worldId:'highway',worldStyle:'highway',lane:2.75,moving:false}},
       {capture:'four-lanes-loaded'},
-      {hold:['ArrowUp',1400]},
-      {expectState:{moving:true}},
+      {down:'KeyW'},
+      {expectState:{keyW:true,moving:true}},
+      {up:'KeyW'},
       {capture:'highway-moving'}
     ]
   };
