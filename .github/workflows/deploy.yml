@@ -61,7 +61,15 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y glslang-tools
 
       - name: Verify GLSL shader sources
-        run: npm run verify:shaders
+        run: |
+          set +e
+          npm run verify:shaders
+          status=$?
+          if [ -f temp/glsl/programs/hill.frag ]; then
+            echo "Generated hill.frag around compiler line 206:"
+            nl -ba temp/glsl/programs/hill.frag | sed -n '198,212p'
+          fi
+          exit $status
         working-directory: upstream
 
       - name: Verify route geometry and survey invariants
