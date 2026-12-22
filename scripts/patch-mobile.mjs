@@ -1533,7 +1533,7 @@ console.log('Applied STRADA v1.18.0: always-refreshed FPS text and dedicated mob
     if(!updated.includes(needle))throw new Error('Could not colour desert terrain: '+label);
     updated=updated.replace(needle,replacement);
   };
-  replace("uniform float damp,terrainMode;\nuniform vec2 canopySample;",
+  replace("uniform float damp;\nuniform vec2 canopySample;",
     "uniform float damp,terrainMode;\nuniform vec2 canopySample;",
     'terrain shader uniform');
   replace("    vec3 hill=mix(vec3(.293,.269,.221),vec3(.204,.238,.084),smoothstep(.142,.862,n.y))",
