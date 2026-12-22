@@ -5,6 +5,17 @@ if (!file) throw new Error('Usage: node prepare-playtest.mjs <playtest-runner>')
 let source = readFileSync(file, 'utf8');
 const marker = '    page.setDefaultTimeout(timeout);';
 if (!source.includes(marker)) throw new Error('Could not locate the skill runner page setup hook.');
+const oldFailedRequest = `page.on('requestfailed', req => report.errors.push(
+      new URL(req.url()).pathname + ' ' + req.failure()?.errorText));`;
+const newFailedRequest = `page.on('requestfailed', req => {
+      const pathname = new URL(req.url()).pathname;
+      const reason = req.failure()?.errorText || '';
+      // Switching routes reloads the document and may cancel an in-flight background music stream.
+      if (reason === 'net::ERR_ABORTED' && /\\.(mp3|ogg|wav|m4a)$/i.test(pathname)) return;
+      report.errors.push(pathname + ' ' + reason);
+    });`;
+if (source.includes(oldFailedRequest)) source = source.replace(oldFailedRequest, newFailedRequest);
+else if (!source.includes('Route selection intentionally reloads')) throw new Error('Could not locate the playtest failed-request handler.');
 if (!source.includes('window.__stradaPlaytestHookInstalled')) {
   const hook = marker + "\n    await page.addInitScript(() => {
       const originalConsoleError = console.error.bind(console);
