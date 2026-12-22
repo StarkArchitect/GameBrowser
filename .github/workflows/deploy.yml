@@ -57,6 +57,9 @@ jobs:
         run: node --test tests/four-lane.test.js
         working-directory: upstream
 
+      - name: Install GLSL validator
+        run: sudo apt-get update && sudo apt-get install -y glslang-tools
+
       - name: Verify GLSL shader sources
         run: npm run verify:shaders
         working-directory: upstream
