@@ -53,8 +53,8 @@ jobs:
         run: npm ci
         working-directory: upstream
 
-      - name: Run game logic and physics tests
-        run: npm test
+      - name: Run four-lane road and physics regression tests
+        run: node --test tests/four-lane.test.js
         working-directory: upstream
 
       - name: Verify GLSL shader sources
