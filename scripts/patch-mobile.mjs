@@ -3742,3 +3742,19 @@ console.log('Applied STRADA v1.31.0 Four-Lane Expressway: wide streamed asphalt,
   if(content.includes(oldGuard))write(file,content.replace(oldGuard,nextGuard));
   else if(!content.includes(nextGuard))throw new Error('Four-Lane online availability guard target was not found.');
 }
+
+/* Worlds without Alpine spans must not unpack Alpine-only bridge/tunnel surveys. */
+{
+  const {file,content}=read('src/bridges.js');
+  const old="export async function loadBridges(u,images){\n  const [buffer,atlas]=await Promise.all([";
+  const next="export async function loadBridges(u,images){\n  if(!bridges.length){const root=new T.Group();root.name='I ponti / none';return {root,update(){}}}\n  const [buffer,atlas]=await Promise.all([";
+  if(content.includes(old))write(file,content.replace(old,next));
+  else if(!content.includes("if(!bridges.length)"))throw new Error('Bridge empty-route guard target missing.');
+}
+{
+  const {file,content}=read('src/tunnels.js');
+  const old="export async function loadTunnels(u,images){\n  const [buffer,atlas]=await Promise.all([";
+  const next="export async function loadTunnels(u,images){\n  if(!tunnels.length){const root=new T.Group();root.name='Gallerie / none';return {root,update(){}}}\n  const [buffer,atlas]=await Promise.all([";
+  if(content.includes(old))write(file,content.replace(old,next));
+  else if(!content.includes("if(!tunnels.length)"))throw new Error('Tunnel empty-route guard target missing.');
+}
